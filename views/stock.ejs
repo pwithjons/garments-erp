@@ -6,7 +6,7 @@
 <% if(store){ %><h2>মাল গ্রহণ / ইস্যু</h2><form class="card row" method="post" action="/stock/moves"><input type="hidden" name="_csrf" value="<%= csrf %>">
 <label>ধরন<select name="move_type"><option value="in">গ্রহণ</option><option value="out">ইস্যু</option></select></label>
 <label>মালামাল<select name="material_id" required><option value="">-- বাছাই করুন --</option><% rows.forEach(m=>{ %><option value="<%= m.id %>"><%= label(m) %> (<%= m.unit %>)</option><% }) %></select></label>
-<label>পরিমাণ<input type="number" step="0.01" min="0.01" name="qty" required></label><label>তারিখ<input type="date" name="move_date" value="<%= today %>" required></label>
+<label>পরিমাণ<input type="number" step="0.01" min="0.01" name="qty" required></label><label>দর, টাকা (শুধু গ্রহণ)<input type="number" step="0.01" min="0" name="rate"></label><label>তারিখ<input type="date" name="move_date" value="<%= today %>" required></label>
 <label>অর্ডার<select name="order_id"><option value="">-- নেই --</option><% orders.forEach(o=>{ %><option value="<%= o.id %>"><%= o.order_no %></option><% }) %></select></label>
 <label>চালান নং<input name="challan_no"></label><label>সাপ্লায়ার<input name="supplier"></label><label>মন্তব্য<input name="note"></label><button>সেভ করুন</button></form><% } %>
 <% if(store||user.role=='merchandiser'){ %><h2 id="new">নতুন মালামাল</h2><form class="card row" method="post" action="/stock/materials"><input type="hidden" name="_csrf" value="<%= csrf %>">

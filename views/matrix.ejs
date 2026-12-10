@@ -1,0 +1,8 @@
+<%- include('head') %><h1>কালার-সাইজ প্রোডাকশন: <a href="/orders/<%= o.id %>"><%= o.order_no %></a></h1>
+<p>প্রতিটি ঘরে করা / বাকি দেখানো হচ্ছে। নিচের বক্সে শুধু আজকের নতুন পরিমাণ দিন। আগের মোট-ভিত্তিক এন্ট্রি এই টেবিলে ধরা হয় না।</p>
+<form method="post"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<div class="card row"><label>তারিখ<input type="date" name="date" value="<%= o.today %>" required></label><label>লাইন<input name="line"></label></div>
+<div class="wrap"><table><thead><tr><th>কালার</th><th>সাইজ</th><th>অর্ডার</th><th>কাটিং</th><th>সুইং</th><th>ফিনিশিং</th></tr></thead><tbody>
+<% rows.forEach(r=>{ %><tr><td><%= r.color %></td><td><%= r.size %></td><td><%= r.qty %></td>
+<% STAGES.forEach(s=>{ %><td><%= r[s] %> / <%= Math.max(r.qty-r[s],0) %><% if(!locked){ %><br><input type="number" min="0" inputmode="numeric" name="<%= s %>_<%= r.id %>" style="width:6em"><% } %></td><% }) %></tr><% }) %>
+</tbody></table></div><% if(!locked){ %><button>সেভ করুন</button><% } %></form><%- include('foot') %>

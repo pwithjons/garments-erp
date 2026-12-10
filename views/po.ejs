@@ -1,0 +1,11 @@
+<%- include('head') %><h1>PO <%= po.po_no %> · <%= po.supplier %></h1>
+<form class="card row noprint" method="post" action="/po/<%= po.id %>/items"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>মালামাল<select name="material_id" required><% materials.forEach(m=>{ %><option value="<%= m.id %>"><%= m.name %> <%= m.color %> (<%= m.unit %>)</option><% }) %></select></label>
+<label>পরিমাণ<input type="number" step="0.01" min="0.01" name="qty" required></label><label>দর<input type="number" step="0.01" min="0" name="rate" required></label><button>আইটেম যোগ</button></form>
+<form id="grn" class="card row noprint" method="post" action="/po/<%= po.id %>/grn"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>গ্রহণের তারিখ<input type="date" name="date" value="<%= po.today %>" required></label><label>চালান নং<input name="challan_no"></label><button>মাল গ্রহণ (GRN)</button></form>
+<div class="wrap"><table><thead><tr><th>মালামাল</th><th>পরিমাণ</th><th>দর</th><th>মূল্য</th><th>গৃহীত</th><th>বাকি</th><th class="noprint">এখন গ্রহণ</th><th class="noprint"></th></tr></thead><tbody>
+<% rows.forEach(r=>{ %><tr><td><%= r.name %> <%= r.color %></td><td><%= r.qty %> <%= r.unit %></td><td><%= r.rate %></td><td><%= (r.qty*r.rate).toFixed(2) %></td><td><%= r.received %></td><td><%= (r.qty-r.received).toFixed(2) %></td>
+<td class="noprint"><input form="grn" type="number" step="0.01" min="0" name="recv_<%= r.id %>" style="width:7em"></td>
+<td class="noprint"><form method="post" action="/po/<%= po.id %>/items/<%= r.id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">মুছুন</button></form></td></tr><% }) %>
+</tbody></table></div><p><b>মোট: <%= rows.reduce((s,r)=>s+r.qty*r.rate,0).toFixed(2) %></b></p><button class="noprint" onclick="print()">প্রিন্ট / PDF</button><%- include('foot') %>

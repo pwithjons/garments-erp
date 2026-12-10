@@ -1,0 +1,4 @@
+<%- include('head',{title:'বেতন লক'}) %><h1>বেতন লক</h1><p>লক করার আগে বেতন শিট মিলিয়ে নিন। লক খুলতে পারবেন শুধু অ্যাডমিন।</p>
+<div class="wrap"><table><tr><th>মাস</th><th>শ্রমিক</th><th>অবস্থা</th><th></th></tr>
+<% rows.forEach(r=>{ %><tr><td><%= r.month %></td><td><%= r.n %></td><td><%= r.locked?'লক':'খোলা' %></td><td><% if(!r.locked||user.role=='admin'){ %><form method="post" action="<%= r.locked?'/payroll-unlock':'/payroll-lock' %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="month" value="<%= r.month %>"><button><%= r.locked?'লক খুলুন':'লক করুন' %></button></form><% } %></td></tr><% }) %>
+</table></div><%- include('foot') %>

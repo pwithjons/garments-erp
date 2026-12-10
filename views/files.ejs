@@ -1,0 +1,4 @@
+<%- include('head',{title:'ফাইল'}) %><h1>ফাইল: <a href="/orders/<%= o.id %>"><%= o.order_no %></a></h1>
+<% const can=['admin','merchandiser'].includes(user.role); %>
+<% if(!ready){ %><p class="red">ফাইল রাখার সেটআপ (R2) করা হয়নি।</p><% } else if(can){ %><form class="card row" method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="<%= csrf %>"><label>ফাইল (সর্বোচ্চ ৫ MB)<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.xlsx,.docx" required></label><button>আপলোড</button></form><% } %>
+<div class="wrap"><table><% rows.forEach(f=>{ %><tr><td><a href="/orders/<%= o.id %>/files/<%= f.id %>"><%= f.name %></a></td><td><% if(can){ %><form method="post" action="/orders/<%= o.id %>/files/<%= f.id %>/delete"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="link">মুছুন</button></form><% } %></td></tr><% }) %></table></div><%- include('foot') %>

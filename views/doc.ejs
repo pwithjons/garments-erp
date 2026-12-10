@@ -1,0 +1,16 @@
+<%- include('head',{title:type=='invoices'?'Commercial Invoice':'Packing List'}) %><div class="card">
+<h1 style="text-align:center;margin:0"><%= company %></h1><p style="text-align:center"><%= address %></p>
+<h2 style="text-align:center"><%= type=='invoices'?'COMMERCIAL INVOICE':'PACKING LIST' %></h2>
+<p><b>Buyer:</b> <%= o.buyer %>, <%= o.country %> <%= o.contact_person?'(Attn: '+o.contact_person+')':'' %><br>
+<b>Date:</b> <%= r.d %> &nbsp; <b>Order:</b> <%= o.order_no %> &nbsp; <b>Style:</b> <%= o.style_no %>
+<% if(type=='invoices'){ %><br><b>Invoice No:</b> <%= r.inv_no %> &nbsp; <b>LC No:</b> <%= r.lc_no %> &nbsp; <b>LC Date:</b> <%= r.lcd %><% } %></p>
+<div class="wrap"><table>
+<% if(type=='invoices'){ %><tr><th>Description of goods</th><th>Shipped qty (pcs)</th><th>Unit price</th><th>Amount</th></tr>
+<tr><td><%= o.description %></td><td><%= shipped %></td><td><%= o.currency %> <%= (+o.unit_price).toFixed(2) %></td><td><%= o.currency %> <%= (+r.amount).toFixed(2) %></td></tr>
+<tr class="total"><td colspan="3">TOTAL</td><td><%= o.currency %> <%= (+r.amount).toFixed(2) %></td></tr>
+<% } else { %><tr><th>Carton No</th><th>Color</th><th>Size</th><th>Cartons</th><th>Pcs/Carton</th><th>Total pcs</th><th>Container</th></tr>
+<% rows.forEach(x=>{ %><tr><td><%= x.carton_no %></td><td><%= x.color %></td><td><%= x.size %></td><td><%= +x.cartons %></td><td><%= +x.per_carton %></td><td><%= x.cartons*x.per_carton %></td><td><%= x.container %></td></tr><% }) %>
+<tr class="total"><td colspan="3">TOTAL</td><td><%= rows.reduce((s,x)=>s+ +x.cartons,0) %></td><td></td><td><%= rows.reduce((s,x)=>s+x.cartons*x.per_carton,0) %></td><td></td></tr><% } %>
+</table></div>
+<p style="display:flex;justify-content:space-between;margin-top:80px"><span>Prepared by</span><span>Authorized signature</span></p></div>
+<button onclick="print()">প্রিন্ট / PDF</button><%- include('foot') %>
