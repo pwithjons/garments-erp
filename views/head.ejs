@@ -1,0 +1,6 @@
+<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><%= typeof title!=='undefined'?title+' · ':'' %>গার্মেন্টস ERP</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/style.css"></head><body>
+<% if(user){ %><nav><a class="brand" href="/">গার্মেন্টস ERP</a>
+<a href="/" class="<%= path=='/'?'on':'' %>">ড্যাশবোর্ড</a><a href="/orders" class="<%= path.startsWith('/orders')?'on':'' %>">অর্ডার</a><a href="/buyers" class="<%= path=='/buyers'?'on':'' %>">বায়ার</a>
+<% if(user.role=='admin'){ %><a href="/users" class="<%= path=='/users'?'on':'' %>">ইউজার</a><% } %><span class="sp"></span><span style="color:#fff"><%= user.name %> (<%= ROLES[user.role] %>)</span><a href="/logout">লগআউট</a></nav><% } %><main>

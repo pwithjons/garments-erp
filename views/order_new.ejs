@@ -1,0 +1,4 @@
+<%- include('head',{title:'নতুন অর্ডার'}) %><h1>নতুন অর্ডার</h1><form class="card row" method="post" action="/orders">
+<label>অর্ডার নং<input name="order_no" required></label><label>বায়ার<select name="buyer_id"><option value="">-- বাছাই করুন --</option><% buyers.forEach(b=>{ %><option value="<%= b.id %>"><%= b.name %></option><% }) %></select></label>
+<label>স্টাইল নং<input name="style_no"></label><label>বিবরণ<input name="description"></label><label>প্রতি পিস দাম<input type="number" step="0.01" name="unit_price"></label>
+<label>মুদ্রা<select name="currency"><option>USD</option><option>EUR</option><option>BDT</option></select></label><label>ডেলিভারি তারিখ<input type="date" name="delivery_date"></label><button>অর্ডার তৈরি করুন</button></form><%- include('foot') %>

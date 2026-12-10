@@ -1,0 +1,6 @@
+<%- include('head',{title:'অর্ডার'}) %><h1>অর্ডার</h1>
+<p><a href="/orders" class="btn">সব</a> <% Object.keys(STATUS).forEach(k=>{ %><a href="/orders?status=<%= k %>"><%= STATUS[k] %></a> &nbsp;<% }) %>
+<% if(['admin','merchandiser'].includes(user.role)){ %><a class="btn" style="float:right" href="/orders/new">নতুন অর্ডার</a><% } %></p>
+<div class="wrap"><table><tr><th>অর্ডার নং</th><th>বায়ার</th><th>স্টাইল</th><th>পরিমাণ</th><th>ডেলিভারি</th><th>অবস্থা</th></tr>
+<% rows.forEach(r=>{ %><tr><td><a href="/orders/<%= r.id %>"><%= r.order_no %></a></td><td><%= r.buyer %></td><td><%= r.style_no %></td><td><%= r.total_qty %></td><td><%= r.delivery_date?r.delivery_date.toLocaleDateString('en-GB'):'' %></td><td><span class="badge"><%= STATUS[r.status] %></span></td></tr><% }) %>
+<% if(!rows.length){ %><tr><td colspan="6">কোনো অর্ডার নেই।</td></tr><% } %></table></div><%- include('foot') %>

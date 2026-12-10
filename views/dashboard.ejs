@@ -1,0 +1,6 @@
+<%- include('head',{title:'ড্যাশবোর্ড'}) %><h1>ড্যাশবোর্ড</h1>
+<div class="grid"><div class="card stat"><b><%= c.orders %></b>মোট অর্ডার</div><div class="card stat"><b><%= c.buyers %></b>বায়ার</div>
+<% Object.keys(STATUS).forEach(k=>{const r=byStatus.find(x=>x.status==k)||{n:0,qty:0}; %><a href="/orders?status=<%= k %>" style="text-decoration:none;color:inherit"><div class="card stat"><b><%= r.n %></b><%= STATUS[k] %> · <%= r.qty %> পিস</div></a><% }) %></div>
+<h2>আসন্ন ডেলিভারি</h2><div class="wrap"><table><tr><th>অর্ডার</th><th>বায়ার</th><th>ডেলিভারি তারিখ</th></tr>
+<% soon.forEach(s=>{ %><tr><td><a href="/orders/<%= s.id %>"><%= s.order_no %></a></td><td><%= s.buyer %></td><td><%= s.delivery_date.toLocaleDateString('en-GB') %></td></tr><% }) %>
+<% if(!soon.length){ %><tr><td colspan="3">কোনো চলমান অর্ডার নেই। <a href="/orders/new">নতুন অর্ডার যোগ করুন</a></td></tr><% } %></table></div><%- include('foot') %>

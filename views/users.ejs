@@ -1,0 +1,4 @@
+<%- include('head',{title:'ইউজার'}) %><h1>ইউজার</h1><div class="wrap"><table><tr><th>নাম</th><th>ইউজারনেম</th><th>ভূমিকা</th></tr>
+<% rows.forEach(r=>{ %><tr><td><%= r.name %></td><td><%= r.username %></td><td><%= ROLES[r.role] %></td></tr><% }) %></table></div>
+<h2>নতুন ইউজার যোগ করুন</h2><form class="card row" method="post"><label>নাম<input name="name" required></label><label>ইউজারনেম<input name="username" required></label><label>পাসওয়ার্ড<input type="password" name="password" required minlength="6"></label>
+<label>ভূমিকা<select name="role"><% Object.keys(ROLES).forEach(k=>{ %><option value="<%= k %>"><%= ROLES[k] %></option><% }) %></select></label><button>ইউজার যোগ করুন</button></form><%- include('foot') %>
