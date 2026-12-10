@@ -1,0 +1,79 @@
+const pool=require('./db'),q=(s,p)=>pool.query(s,p).then(r=>r.rows);
+const TODAY="(now() AT TIME ZONE 'Asia/Dhaka')::date";
+// ফিল্ড: [কলাম, লেবেল, ধরন] — '!' মানে আবশ্যক, অ্যারে মানে ড্রপডাউন
+const F=s=>s.split('|').map(x=>{const [n,l,t='text']=x.split(':');return{n,l,req:t.endsWith('!'),opt:t.includes(',')?t.replace('!','').split(','):null,t:t.replace('!','')};});
+const M={
+ production:{g:'প্রোডাকশন',l:'কাটিং ও সুইং',r:['production'],f:F('date:তারিখ:date!|order_id:অর্ডার:order!|line:লাইন|cutting:কাটিং:num|sewing:সুইং:num|finishing:ফিনিশিং:num')},
+ qc:{g:'প্রোডাকশন',l:'কিউসি ও ডিফেক্ট',r:['qc'],f:F('date:তারিখ:date!|order_id:অর্ডার:order!|stage:ইন্সপেকশন:ইনলাইন,ফাইনাল|checked:চেক:num|defect:ডিফেক্টের ধরন|reject:রিজেক্ট:num|rework:রিওয়ার্ক:num')},
+ tna:{g:'প্রোডাকশন',l:'TNA ক্যালেন্ডার',r:['merchandiser'],f:F('order_id:অর্ডার:order!|task:ধাপ:text!|due:ডেডলাইন:date!|done:সম্পন্নের তারিখ:date'),calc:['অবস্থা',`CASE WHEN done IS NOT NULL THEN 'সম্পন্ন' WHEN due<${TODAY} THEN 'দেরি' ELSE 'চলমান' END`]},
+ samples:{g:'প্রোডাকশন',l:'স্যাম্পল',r:['merchandiser'],f:F('order_id:অর্ডার:order!|stage:ধাপ:Proto,Fit,Size Set,PP,Shipment|sent:পাঠানোর তারিখ:date|status:বায়ারের সিদ্ধান্ত:অপেক্ষমাণ,অনুমোদিত,বাতিল|comment:মন্তব্য')},
+ suppliers:{g:'কেনাকাটা',l:'সাপ্লায়ার',r:['store','merchandiser','accounts'],f:F('name:নাম:text!|phone:ফোন|address:ঠিকানা')},
+ po:{g:'কেনাকাটা',l:'পারচেজ অর্ডার',r:['store','merchandiser','accounts'],print:'পারচেজ অর্ডার',f:F('po_no:PO নং:text!|date:তারিখ:date!|supplier_id:সাপ্লায়ার:supplier!|order_id:অর্ডার:order|item:আইটেম|qty:পরিমাণ:num|rate:দর:num|paid:পরিশোধ:num'),calc:['পাওনা (দেনা)','qty*rate-paid']},
+ shipments:{g:'শিপমেন্ট',l:'প্যাকিং ও শিপমেন্ট',r:['merchandiser','store'],print:'প্যাকিং লিস্ট',f:F('order_id:অর্ডার:order!|date:শিপমেন্ট তারিখ:date!|carton_no:কার্টন নং|color:কালার|size:সাইজ|cartons:কার্টন:num|per_carton:প্রতি কার্টনে:num|container:কন্টেইনার'),calc:['মোট পিস','cartons*per_carton']},
+ invoices:{g:'শিপমেন্ট',l:'ইনভয়েস ও LC',r:['accounts','merchandiser'],print:'কমার্শিয়াল ইনভয়েস',f:F('inv_no:ইনভয়েস নং:text!|date:তারিখ:date!|order_id:অর্ডার:order!|amount:মূল্য:num|lc_no:LC নং|lc_date:LC তারিখ:date|received:আদায়:num'),calc:['বায়ারের কাছে পাওনা','amount-received']},
+ workers:{g:'HR ও বেতন',l:'শ্রমিক',r:['accounts','production'],f:F('name:নাম:text!|card_no:কার্ড নং|designation:পদবি|line:লাইন|salary:মাসিক বেতন:num|ot_rate:ওভারটাইম রেট (ঘণ্টা):num|piece_rate:পিস রেট:num')},
+ attendance:{g:'HR ও বেতন',l:'হাজিরা',r:['accounts','production'],f:F('date:তারিখ:date!|worker_id:শ্রমিক:worker!|status:অবস্থা:উপস্থিত,অনুপস্থিত,ছুটি|ot:ওভারটাইম ঘণ্টা:num'),uq:'date,worker_id'},
+ payroll:{g:'HR ও বেতন',l:'বেতন শিট',r:['accounts'],print:'পে-স্লিপ',f:F('month:মাস:month!|worker_id:শ্রমিক:worker!|basic:বেতন:num|overtime:ওভারটাইম:num|piece_qty:পিস:num|piece_rate:পিস রেট:num|bonus:বোনাস:num|deduction:কর্তন:num'),calc:['নিট বেতন','round(basic+overtime+piece_qty*piece_rate+bonus-deduction,2)'],uq:'month,worker_id'}
+};
+const REF={order:['orders','order_no'],supplier:['suppliers','name'],worker:['workers','name']};
+const SQL={num:'NUMERIC(14,2) NOT NULL DEFAULT 0',date:'DATE',order:'INT REFERENCES orders(id) ON DELETE CASCADE',supplier:'INT REFERENCES suppliers(id)',worker:'INT REFERENCES workers(id)'};
+const NAMES=['suppliers','workers',...Object.keys(M).filter(k=>k!=='suppliers'&&k!=='workers')];
+async function init(){
+  for(const k of NAMES)await q(`CREATE TABLE IF NOT EXISTS ${k}(id SERIAL PRIMARY KEY,${M[k].f.map(f=>f.n+' '+(SQL[f.t]||'TEXT')).join(',')}${M[k].uq?`,UNIQUE(${M[k].uq})`:''})`);
+}
+const list=(k,where='',p=[])=>q(`SELECT x.*,${M[k].f.map(f=>REF[f.t]?`(SELECT ${REF[f.t][1]} FROM ${REF[f.t][0]} r WHERE r.id=x.${f.n}) ${f.n}_txt`:`x.${f.n}::text ${f.n}_txt`).join(',')}${M[k].calc?`,(${M[k].calc[1]})::text calc`:''} FROM ${k} x ${where} ORDER BY id DESC`,p);
+
+const report=()=>q(`SELECT o.id,o.order_no,o.currency,o.total_qty qty,o.total_qty*o.unit_price sales,
+ (SELECT COALESCE(SUM(cutting),0) FROM production p WHERE p.order_id=o.id) cut,
+ (SELECT COALESCE(SUM(sewing),0) FROM production p WHERE p.order_id=o.id) sew,
+ (SELECT COALESCE(SUM(finishing),0) FROM production p WHERE p.order_id=o.id) finish,
+ COALESCE((SELECT SUM(s.qty*COALESCE((SELECT AVG(unit_cost) FROM bom_items b WHERE b.order_id=o.id AND b.material_id=s.material_id),0)) FROM stock_moves s WHERE s.order_id=o.id AND s.move_type='out'),0)
+ +o.total_qty*COALESCE((SELECT cm_cost+washing_cost+other_cost FROM order_costing c WHERE c.order_id=o.id),0) cost
+ FROM orders o ORDER BY o.id DESC`);
+const alerts=async()=>({late:await q(`SELECT t.task,t.due::text due,o.id,o.order_no FROM tna t JOIN orders o ON o.id=t.order_id WHERE t.done IS NULL AND t.due<${TODAY} ORDER BY t.due LIMIT 10`),
+ near:await q(`SELECT id,order_no,delivery_date::text d FROM orders WHERE status NOT IN('shipped','closed') AND delivery_date<=${TODAY}+7 ORDER BY delivery_date LIMIT 10`),rep:(await report()).slice(0,6)});
+const cell=v=>{let s=String(v??'');if(/^[=+@]|^-(?!\d)/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';};
+const csv=(res,name,rows)=>res.attachment(name+'.csv').send('\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'));
+
+function routes(app,only){
+  app.use((req,res,next)=>{res.locals.menu=Object.entries(M).filter(([,m])=>req.session.user.role==='admin'||m.r.includes(req.session.user.role));next();});
+  for(const [k,m] of Object.entries(M)){
+    const ok=only(...m.r),url='/m/'+k;
+    app.get(url,ok,async(req,res)=>{
+      const refs={};
+      for(const f of m.f)if(REF[f.t])refs[f.t]=await q(`SELECT id,${REF[f.t][1]} label FROM ${REF[f.t][0]} ORDER BY id DESC`);
+      const rows=await list(k),edit=rows.find(r=>r.id==req.query.edit)||null;
+      res.render('mod',{title:m.l,k,m,rows,refs,edit});
+    });
+    app.post(url,ok,async(req,res)=>{const b=req.body,id=Number(b.id)||0;
+      if(m.f.some(f=>f.req&&!b[f.n]))return res.status(400).render('msg',{m:'আবশ্যক ঘরগুলো পূরণ করুন।'});
+      const cols=m.f.map(f=>f.n),vals=m.f.map(f=>f.t==='num'?Number(b[f.n])||0:b[f.n]||null);
+      if(id)await q(`UPDATE ${k} SET ${cols.map((c,i)=>c+'=$'+(i+1))} WHERE id=$${cols.length+1}`,[...vals,id]);
+      else await q(`INSERT INTO ${k}(${cols}) VALUES(${cols.map((c,i)=>'$'+(i+1))})`,vals);
+      res.redirect(url);});
+    app.post(url+'/:id/delete',ok,async(req,res)=>{await q(`DELETE FROM ${k} WHERE id=$1`,[req.params.id]);res.redirect(url);});
+    app.get(url+'.csv',ok,async(req,res)=>csv(res,k,[[...m.f.map(f=>f.l),...(m.calc?[m.calc[0]]:[])],...(await list(k)).map(r=>[...m.f.map(f=>r[f.n+'_txt']),...(m.calc?[r.calc]:[])])]));
+    if(m.print)app.get(url+'/:id/print',ok,async(req,res)=>{const [r]=await list(k,'WHERE x.id=$1',[req.params.id]);
+      r?res.render('print',{title:m.print,m,r}):res.redirect(url);});
+  }
+  const hr=only('accounts','production');
+  app.get('/attendance-day',hr,async(req,res)=>{
+    const [{d}]=await q(`SELECT COALESCE($1::date,${TODAY})::text d`,[req.query.date||null]);
+    res.render('day',{title:'দৈনিক হাজিরা',d,rows:await q('SELECT w.id,w.name,w.card_no,a.status,a.ot FROM workers w LEFT JOIN attendance a ON a.worker_id=w.id AND a.date=$1 ORDER BY w.name',[d])});});
+  app.post('/attendance-day',hr,async(req,res)=>{const b=req.body;
+    for(const [key,status] of Object.entries(b.s||{}))await q('INSERT INTO attendance(date,worker_id,status,ot) VALUES($1,$2,$3,$4) ON CONFLICT(date,worker_id) DO UPDATE SET status=$3,ot=$4',[b.date,key.slice(1),status,Number(b.ot?.[key])||0]);
+    res.redirect('/attendance-day?date='+encodeURIComponent(b.date));});
+  // মাসের বেতন তৈরি: অনুপস্থিতি প্রতি দিন বেতন/৩০ কর্তন
+  app.post('/payroll-generate',only('accounts'),async(req,res)=>{
+    await q(`INSERT INTO payroll(month,worker_id,basic,overtime,piece_rate,deduction) SELECT $1,w.id,w.salary,
+     w.ot_rate*COALESCE(SUM(a.ot),0),w.piece_rate,round(w.salary/30*COUNT(*) FILTER(WHERE a.status='অনুপস্থিত'),2)
+     FROM workers w LEFT JOIN attendance a ON a.worker_id=w.id AND to_char(a.date,'YYYY-MM')=$1 GROUP BY w.id ON CONFLICT(month,worker_id) DO NOTHING`,[req.body.month]);
+    res.redirect('/m/payroll');});
+  app.get('/report',only('accounts','merchandiser'),async(req,res)=>res.render('report',{title:'মুনাফা রিপোর্ট',rows:await report()}));
+  app.get('/report.csv',only('accounts','merchandiser'),async(req,res)=>csv(res,'report',[['অর্ডার','পরিমাণ','কাটিং','সুইং','ফিনিশিং','বিক্রয়','খরচ','মুনাফা','মুদ্রা'],...(await report()).map(r=>[r.order_no,r.qty,r.cut,r.sew,r.finish,r.sales,(+r.cost).toFixed(2),(r.sales-r.cost).toFixed(2),r.currency])]));
+  app.get('/backup',only(),async(req,res)=>{const out={};
+    for(const t of ['buyers','orders','order_items','bom_items','order_costing','materials','stock_moves',...NAMES])out[t]=await q(`SELECT * FROM ${t}`);
+    out.users=await q('SELECT id,name,username,role,active FROM users');
+    res.attachment('erp-backup.json').send(JSON.stringify(out));});
+}
+module.exports={init,routes,alerts};

@@ -8,3 +8,12 @@ CREATE TABLE IF NOT EXISTS order_items(id SERIAL PRIMARY KEY,order_id INT REFERE
 CREATE TABLE IF NOT EXISTS bom_items(id SERIAL PRIMARY KEY,order_id INT REFERENCES orders(id) ON DELETE CASCADE,item_type TEXT CHECK(item_type IN('fabric','accessory')),
  item_name TEXT NOT NULL,unit TEXT,consumption_per_pc NUMERIC(10,4) DEFAULT 0,wastage_percent NUMERIC(5,2) DEFAULT 5,unit_cost NUMERIC(12,2) DEFAULT 0);
 CREATE TABLE IF NOT EXISTS order_costing(order_id INT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,cm_cost NUMERIC(12,2) DEFAULT 0,washing_cost NUMERIC(12,2) DEFAULT 0,other_cost NUMERIC(12,2) DEFAULT 0,profit_percent NUMERIC(5,2) DEFAULT 10);
+
+CREATE TABLE IF NOT EXISTS materials(id SERIAL PRIMARY KEY,name TEXT NOT NULL,item_type TEXT NOT NULL CHECK(item_type IN('fabric','accessory')),unit TEXT NOT NULL DEFAULT '',color TEXT NOT NULL DEFAULT '');
+CREATE UNIQUE INDEX IF NOT EXISTS materials_uq ON materials(lower(name),lower(unit),lower(color));
+ALTER TABLE bom_items ADD COLUMN IF NOT EXISTS material_id INT REFERENCES materials(id);
+CREATE TABLE IF NOT EXISTS stock_moves(id SERIAL PRIMARY KEY,material_id INT NOT NULL REFERENCES materials(id),move_type TEXT NOT NULL CHECK(move_type IN('in','out')),qty NUMERIC(14,2) NOT NULL CHECK(qty>0),
+ move_date DATE NOT NULL,challan_no TEXT,supplier TEXT,order_id INT REFERENCES orders(id),note TEXT,created_by INT REFERENCES users(id),created_at TIMESTAMPTZ DEFAULT now());
+-- পুরনো BOM আইটেম মাস্টার তালিকায় আনা
+INSERT INTO materials(name,item_type,unit) SELECT trim(item_name),COALESCE(item_type,'accessory'),trim(COALESCE(unit,'')) FROM bom_items WHERE material_id IS NULL ON CONFLICT DO NOTHING;
+UPDATE bom_items b SET material_id=m.id FROM materials m WHERE b.material_id IS NULL AND lower(trim(b.item_name))=lower(m.name) AND lower(trim(COALESCE(b.unit,'')))=lower(m.unit) AND m.color='';
