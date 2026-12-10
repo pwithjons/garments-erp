@@ -1,4 +1,7 @@
-<%- include('head',{title:'নতুন অর্ডার'}) %><h1>নতুন অর্ডার</h1><form class="card row" method="post" action="/orders">
-<label>অর্ডার নং<input name="order_no" required></label><label>বায়ার<select name="buyer_id"><option value="">-- বাছাই করুন --</option><% buyers.forEach(b=>{ %><option value="<%= b.id %>"><%= b.name %></option><% }) %></select></label>
-<label>স্টাইল নং<input name="style_no"></label><label>বিবরণ<input name="description"></label><label>প্রতি পিস দাম<input type="number" step="0.01" name="unit_price"></label>
-<label>মুদ্রা<select name="currency"><option>USD</option><option>EUR</option><option>BDT</option></select></label><label>ডেলিভারি তারিখ<input type="date" name="delivery_date"></label><button>অর্ডার তৈরি করুন</button></form><%- include('foot') %>
+<% const e=typeof o!=='undefined'?o:null; const v=k=>e?e[k]??'':''; const p=n=>String(n).padStart(2,'0');
+const dd=e&&e.delivery_date?e.delivery_date.getFullYear()+'-'+p(e.delivery_date.getMonth()+1)+'-'+p(e.delivery_date.getDate()):''; %>
+<%- include('head',{title:e?'অর্ডার এডিট':'নতুন অর্ডার'}) %><h1><%= e?'অর্ডার এডিট':'নতুন অর্ডার' %></h1><form class="card row" method="post" action="<%= e?'/orders/'+e.id+'/edit':'/orders' %>"><input type="hidden" name="_csrf" value="<%= csrf %>">
+<label>অর্ডার নং<input name="order_no" required value="<%= v('order_no') %>"></label><label>বায়ার<select name="buyer_id"><option value="">-- বাছাই করুন --</option><% buyers.forEach(b=>{ %><option value="<%= b.id %>" <%= e&&e.buyer_id==b.id?'selected':'' %>><%= b.name %></option><% }) %></select></label>
+<label>স্টাইল নং<input name="style_no" value="<%= v('style_no') %>"></label><label>বিবরণ<input name="description" value="<%= v('description') %>"></label><label>প্রতি পিস দাম<input type="number" step="0.01" min="0" name="unit_price" value="<%= v('unit_price') %>"></label>
+<label>মুদ্রা<select name="currency"><% ['USD','EUR','BDT'].forEach(c=>{ %><option <%= e&&e.currency==c?'selected':'' %>><%= c %></option><% }) %></select></label><label>ডেলিভারি তারিখ<input type="date" name="delivery_date" value="<%= dd %>"></label>
+<label>অতিরিক্ত কাটিং টলারেন্স %<input type="number" step="0.01" min="0" max="20" name="tolerance_percent" value="<%= e?e.tolerance_percent:3 %>"></label><button><%= e?'পরিবর্তন সেভ করুন':'অর্ডার তৈরি করুন' %></button></form><%- include('foot') %>

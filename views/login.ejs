@@ -1,2 +1,2 @@
 <%- include('head',{title:'লগইন'}) %><div class="login card"><h1>লগইন করুন</h1><% if(error){ %><p class="err"><%= error %></p><% } %>
-<form method="post"><label>ইউজারনেম<input name="username" required autofocus></label><label>পাসওয়ার্ড<input type="password" name="password" required></label><button>লগইন</button></form></div><%- include('foot') %>
+<form method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><label>ইউজারনেম<input name="username" required autofocus></label><label>পাসওয়ার্ড<input type="password" name="password" required></label><button>লগইন</button></form></div><%- include('foot') %>

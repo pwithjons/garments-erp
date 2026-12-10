@@ -1,5 +1,5 @@
 <%- include('head',{title:'বায়ার'}) %><h1>বায়ার</h1>
 <div class="wrap"><table><tr><th>নাম</th><th>দেশ</th><th>যোগাযোগ</th><th>ইমেইল</th><th>ফোন</th></tr>
 <% rows.forEach(r=>{ %><tr><td><%= r.name %></td><td><%= r.country %></td><td><%= r.contact_person %></td><td><%= r.email %></td><td><%= r.phone %></td></tr><% }) %></table></div>
-<% if(['admin','merchandiser'].includes(user.role)){ %><h2>নতুন বায়ার যোগ করুন</h2><form class="card row" method="post">
+<% if(['admin','merchandiser'].includes(user.role)){ %><h2>নতুন বায়ার যোগ করুন</h2><form class="card row" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>">
 <label>নাম<input name="name" required></label><label>দেশ<input name="country"></label><label>যোগাযোগের ব্যক্তি<input name="contact_person"></label><label>ইমেইল<input type="email" name="email"></label><label>ফোন<input name="phone"></label><button>বায়ার যোগ করুন</button></form><% } %><%- include('foot') %>
