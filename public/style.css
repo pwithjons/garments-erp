@@ -19,3 +19,4 @@ progress{width:100%;height:10px;accent-color:var(--blue)}
 nav{transform:translateX(-100%)}#nt:checked~nav{transform:none}#nt:checked~.shade{display:block;position:fixed;inset:0;background:#0007;z-index:2}
 .app main{margin:0}main{padding:14px}.row{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}input,select{font-size:16px}}
 @media print{nav,header,.bar,button,.noprint{display:none!important}.app main{margin:0}body{background:#fff}}
+.err{color:#c62828}.danger{background:#c62828}nav .navlink{display:block;width:100%;text-align:left;background:none;color:#cdd8e8;font-weight:400;padding:7px 12px;min-height:0}nav .navlink:hover{background:var(--blue);color:#fff}
