@@ -53,8 +53,8 @@ function routes(app,only){
       const [o]=await q('SELECT status FROM orders WHERE id=$1',[b.order_id]);
       if(!o||['closed','cancelled'].includes(o.status))return bad(res,'বন্ধ বা বাতিল অর্ডারে মাল ইস্যু করা যায় না।');
     }
-    const ok=await safeMove(mid,c=>c.query('INSERT INTO stock_moves(material_id,move_type,qty,move_date,challan_no,supplier,order_id,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [mid,b.move_type,qty,b.move_date,b.challan_no,b.supplier,b.order_id||null,b.note,req.session.user.id]));
+    const ok=await safeMove(mid,c=>c.query('INSERT INTO stock_moves(material_id,move_type,qty,move_date,challan_no,supplier,order_id,note,created_by,rate) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [mid,b.move_type,qty,b.move_date,b.challan_no,b.supplier,b.order_id||null,b.note,req.session.user.id,b.move_type==='in'&&Number(b.rate)>0?Number(b.rate):null]));
     if(!ok)return bad(res,'স্টকে এত মাল নেই, তাই ইস্যু করা যায়নি।');
     res.redirect('/stock');
   });

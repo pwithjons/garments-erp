@@ -2,7 +2,7 @@ require('dotenv').config();
 const express=require('express'),session=require('express-session'),PgStore=require('connect-pg-simple')(session),bcrypt=require('bcryptjs');
 const pool=require('./db'),q=(s,p)=>pool.query(s,p).then(r=>r.rows);
 const stock=require('./stock');
-const erp=require('./erp');
+const erp=require('./erp'),step2=require('./step2'),step3=require('./step3'),step4=require('./step4'),files=require('./files');
 const sec=require('./security'),rules=require('./rules');
 const app=express();
 app.disable('x-powered-by');app.use(sec.headers);
@@ -10,6 +10,7 @@ app.set('view engine','ejs');app.set('trust proxy',1);
 app.use(express.urlencoded({extended:true}));app.use(express.static('public'));
 app.use(session({store:new PgStore({pool,createTableIfMissing:true}),secret:sec.secret(),resave:false,saveUninitialized:false,
   cookie:{maxAge:7*864e5,httpOnly:true,sameSite:'lax',secure:'auto'}}));
+app.use(files.parse);
 app.use(sec.csrf);
 app.use((req,res,next)=>{res.locals.user=req.session.user||null;res.locals.path=req.path;next();});
 
@@ -45,6 +46,10 @@ app.post('/logout',(req,res)=>req.session.destroy(()=>res.redirect('/login')));
 app.use(login);
 erp.routes(app,only);
 stock.routes(app,only);
+step2.routes(app,only);
+step3.routes(app,only);
+step4.routes(app,only);
+files.routes(app,only);
 
 app.get('/password',(req,res)=>res.render('password',{msg:null}));
 app.post('/password',async(req,res)=>{const b=req.body,cur=String(b.current||''),pw=String(b.password||'');
@@ -175,5 +180,5 @@ app.post('/users',only(),async(req,res)=>{const b=req.body,name=String(b.name||'
   catch(e){if(e.code==='23505')return bad(res,'এই ইউজারনেম আগেই আছে। অন্য একটি দিন।');throw e;}
   res.redirect('/users');});
 
-app.use((err,req,res,next)=>{console.error(err);res.status(500).render('msg',{m:'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।'});});
-pool.init().then(erp.init).then(()=>app.listen(process.env.PORT||3000,()=>console.log('চালু')));
+app.use((err,req,res,next)=>{if(String(err.message).includes('PAYROLL_LOCKED'))return res.status(400).render('msg',{m:'এই মাসের বেতন লক করা আছে।'});console.error(err);res.status(500).render('msg',{m:'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।'});});
+pool.init().then(erp.init).then(step2.init).then(step3.init).then(step4.init).then(files.init).then(()=>app.listen(process.env.PORT||3000,()=>console.log('চালু')));

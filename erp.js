@@ -9,10 +9,10 @@ const M={
  tna:{g:'প্রোডাকশন',l:'TNA ক্যালেন্ডার',r:['merchandiser'],f:F('order_id:অর্ডার:order!|task:ধাপ:text!|due:ডেডলাইন:date!|done:সম্পন্নের তারিখ:date'),calc:['অবস্থা',`CASE WHEN done IS NOT NULL THEN 'সম্পন্ন' WHEN due<${TODAY} THEN 'দেরি' ELSE 'চলমান' END`]},
  samples:{g:'প্রোডাকশন',l:'স্যাম্পল',r:['merchandiser'],f:F('order_id:অর্ডার:order!|stage:ধাপ:Proto,Fit,Size Set,PP,Shipment|sent:পাঠানোর তারিখ:date|status:বায়ারের সিদ্ধান্ত:অপেক্ষমাণ,অনুমোদিত,বাতিল|comment:মন্তব্য')},
  suppliers:{g:'কেনাকাটা',l:'সাপ্লায়ার',r:['store','merchandiser','accounts'],f:F('name:নাম:text!|phone:ফোন|address:ঠিকানা')},
- po:{g:'কেনাকাটা',l:'পারচেজ অর্ডার',r:['store','merchandiser','accounts'],print:'পারচেজ অর্ডার',f:F('po_no:PO নং:text!|date:তারিখ:date!|supplier_id:সাপ্লায়ার:supplier!|order_id:অর্ডার:order|item:আইটেম|qty:পরিমাণ:num|rate:দর:num|paid:পরিশোধ:num'),calc:['পাওনা (দেনা)','qty*rate-paid']},
+ po:{g:'কেনাকাটা',l:'পারচেজ অর্ডার',r:['store','merchandiser','accounts'],print:'পারচেজ অর্ডার',f:F('po_no:PO নং:text!|date:তারিখ:date!|supplier_id:সাপ্লায়ার:supplier!|order_id:অর্ডার:order|item:আইটেম|qty:পরিমাণ:num|rate:দর:num|paid:পরিশোধ:num'),calc:['পাওনা (দেনা)','COALESCE((SELECT SUM(i.qty*i.rate) FROM po_items i WHERE i.po_id=x.id),x.qty*x.rate)-x.paid']},
  shipments:{g:'শিপমেন্ট',l:'প্যাকিং ও শিপমেন্ট',r:['merchandiser','store'],print:'প্যাকিং লিস্ট',f:F('order_id:অর্ডার:order!|date:শিপমেন্ট তারিখ:date!|carton_no:কার্টন নং|color:কালার|size:সাইজ|cartons:কার্টন:num|per_carton:প্রতি কার্টনে:num|container:কন্টেইনার'),calc:['মোট পিস','cartons*per_carton']},
  invoices:{g:'শিপমেন্ট',l:'ইনভয়েস ও LC',r:['accounts','merchandiser'],print:'কমার্শিয়াল ইনভয়েস',f:F('inv_no:ইনভয়েস নং:text!|date:তারিখ:date!|order_id:অর্ডার:order!|amount:মূল্য:num|lc_no:LC নং|lc_date:LC তারিখ:date|received:আদায়:num'),calc:['বায়ারের কাছে পাওনা','amount-received']},
- workers:{g:'HR ও বেতন',l:'শ্রমিক',r:['accounts','production'],f:F('name:নাম:text!|card_no:কার্ড নং|designation:পদবি|line:লাইন|salary:মাসিক বেতন:num|ot_rate:ওভারটাইম রেট (ঘণ্টা):num|piece_rate:পিস রেট:num')},
+ workers:{g:'HR ও বেতন',l:'শ্রমিক',r:['accounts','production'],f:F('name:নাম:text!|card_no:কার্ড নং|designation:পদবি|line:লাইন|salary:মাসিক বেতন:num|ot_rate:ওভারটাইম রেট (ঘণ্টা):num|piece_rate:পিস রেট:num|basic_wage:মূল বেতন (basic):num|att_bonus:হাজিরা বোনাস:num|joined:যোগদানের তারিখ:date')},
  attendance:{g:'HR ও বেতন',l:'হাজিরা',r:['accounts','production'],f:F('date:তারিখ:date!|worker_id:শ্রমিক:worker!|status:অবস্থা:উপস্থিত,অনুপস্থিত,ছুটি|ot:ওভারটাইম ঘণ্টা:num'),uq:'date,worker_id'},
  payroll:{g:'HR ও বেতন',l:'বেতন শিট',r:['accounts'],print:'পে-স্লিপ',f:F('month:মাস:month!|worker_id:শ্রমিক:worker!|basic:বেতন:num|overtime:ওভারটাইম:num|piece_qty:পিস:num|piece_rate:পিস রেট:num|bonus:বোনাস:num|deduction:কর্তন:num'),calc:['নিট বেতন','round(basic+overtime+piece_qty*piece_rate+bonus-deduction,2)'],uq:'month,worker_id'}
 };
@@ -24,13 +24,18 @@ async function init(){
 }
 const list=(k,where='',p=[])=>q(`SELECT x.*,${M[k].f.map(f=>REF[f.t]?`(SELECT ${REF[f.t][1]} FROM ${REF[f.t][0]} r WHERE r.id=x.${f.n}) ${f.n}_txt`:`x.${f.n}::text ${f.n}_txt`).join(',')}${M[k].calc?`,(${M[k].calc[1]})::text calc`:''} FROM ${k} x ${where} ORDER BY id DESC`,p);
 
-const report=()=>q(`SELECT o.id,o.order_no,o.currency,o.total_qty qty,o.status,CASE WHEN o.status='cancelled' THEN 0 ELSE o.total_qty*o.unit_price END sales,
+// সব হিসাব টাকায়। মালের দর = ক্রয়ের ওজনভিত্তিক গড়; ক্রয়দর না থাকলে BOM দর × রেট
+const report=()=>q(`WITH a AS(SELECT s.material_id,SUM(s.qty*COALESCE(s.rate,i.rate))/SUM(s.qty) rate FROM stock_moves s LEFT JOIN po_items i ON i.id=s.po_item_id
+  WHERE s.move_type='in' AND COALESCE(s.rate,i.rate)>0 GROUP BY s.material_id),
+ o AS(SELECT *,CASE WHEN currency='BDT' THEN 1 ELSE exchange_rate END fx,CASE WHEN status='cancelled' THEN 0 ELSE total_qty END bill FROM orders)
+ SELECT o.id,o.order_no,o.currency,o.fx,o.total_qty qty,o.status,o.bill*o.unit_price*o.fx sales,
  (SELECT COALESCE(SUM(cutting),0) FROM production p WHERE p.order_id=o.id) cut,
  (SELECT COALESCE(SUM(sewing),0) FROM production p WHERE p.order_id=o.id) sew,
  (SELECT COALESCE(SUM(finishing),0) FROM production p WHERE p.order_id=o.id) finish,
- COALESCE((SELECT SUM(s.qty*COALESCE((SELECT AVG(unit_cost) FROM bom_items b WHERE b.order_id=o.id AND b.material_id=s.material_id),0)) FROM stock_moves s WHERE s.order_id=o.id AND s.move_type='out'),0)
- +CASE WHEN o.status='cancelled' THEN 0 ELSE o.total_qty END*COALESCE((SELECT cm_cost+washing_cost+other_cost FROM order_costing c WHERE c.order_id=o.id),0) cost
- FROM orders o ORDER BY o.id DESC`);
+ (SELECT COUNT(*) FROM stock_moves s WHERE s.order_id=o.id AND s.move_type='out' AND s.material_id NOT IN(SELECT material_id FROM a))::int est,
+ COALESCE((SELECT SUM(s.qty*COALESCE(a.rate,COALESCE((SELECT AVG(unit_cost) FROM bom_items b WHERE b.order_id=o.id AND b.material_id=s.material_id),0)*o.fx)) FROM stock_moves s LEFT JOIN a ON a.material_id=s.material_id WHERE s.order_id=o.id AND s.move_type='out'),0)
+ +o.bill*COALESCE((SELECT cm_cost+washing_cost+other_cost FROM order_costing c WHERE c.order_id=o.id),0)*o.fx cost
+ FROM o ORDER BY o.id DESC`);
 const alerts=async()=>({late:await q(`SELECT t.task,t.due::text due,o.id,o.order_no FROM tna t JOIN orders o ON o.id=t.order_id WHERE o.status<>'cancelled' AND t.done IS NULL AND t.due<${TODAY} ORDER BY t.due LIMIT 10`),
  near:await q(`SELECT id,order_no,delivery_date::text d FROM orders WHERE status NOT IN('shipped','closed','cancelled') AND delivery_date<=${TODAY}+7 ORDER BY delivery_date LIMIT 10`),rep:(await report()).filter(r=>r.status!=='cancelled').slice(0,6)});
 const cell=v=>{let s=String(v??'');if(/^[=+@]|^-(?!\d)/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';};
@@ -84,15 +89,21 @@ function routes(app,only){
     for(const [key,status] of Object.entries(b.s||{}))await q('INSERT INTO attendance(date,worker_id,status,ot) VALUES($1,$2,$3,$4) ON CONFLICT(date,worker_id) DO UPDATE SET status=$3,ot=$4',[b.date,key.slice(1),status,Number(b.ot?.[key])||0]);
     res.redirect('/attendance-day?date='+encodeURIComponent(b.date));});
   // মাসের বেতন তৈরি: অনুপস্থিতি প্রতি দিন বেতন/৩০ কর্তন
+  // OT = basic ÷ ২০৮ × ২ (basic না থাকলে শ্রমিকের OT রেট); ঈদ বোনাস = basic-এর %
   app.post('/payroll-generate',only('accounts'),async(req,res)=>{
-    await q(`INSERT INTO payroll(month,worker_id,basic,overtime,piece_rate,deduction) SELECT $1,w.id,w.salary,
-     w.ot_rate*COALESCE(SUM(a.ot),0),w.piece_rate,round(w.salary/30*COUNT(*) FILTER(WHERE a.status='অনুপস্থিত'),2)
-     FROM workers w LEFT JOIN attendance a ON a.worker_id=w.id AND to_char(a.date,'YYYY-MM')=$1 GROUP BY w.id ON CONFLICT(month,worker_id) DO NOTHING`,[req.body.month]);
+    const month=String(req.body.month||''),pct=Number(req.body.festival||0),min=Number(req.body.min_months||0);
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!(pct>=0&&pct<=200)||!(Number.isInteger(min)&&min>=0))return res.status(400).render('msg',{m:'মাস ও বোনাসের তথ্য ঠিকভাবে দিন।'});
+    await q(`INSERT INTO payroll(month,worker_id,basic,overtime,piece_rate,bonus,deduction) SELECT $1,w.id,w.salary,
+     round(CASE WHEN w.basic_wage>0 THEN w.basic_wage/208*2 ELSE w.ot_rate END*COALESCE(SUM(a.ot),0),2),w.piece_rate,
+     round(CASE WHEN COUNT(a.id)>0 AND COUNT(*) FILTER(WHERE a.status IN('অনুপস্থিত','ছুটি'))=0 THEN w.att_bonus ELSE 0 END
+      +CASE WHEN $3::int=0 OR w.joined<=(to_date($1,'YYYY-MM')+interval '1 month -1 day'-make_interval(months=>$3::int)) THEN w.basic_wage*$2::numeric/100 ELSE 0 END,2),
+     round(w.salary/30*COUNT(*) FILTER(WHERE a.status='অনুপস্থিত'),2)
+     FROM workers w LEFT JOIN attendance a ON a.worker_id=w.id AND to_char(a.date,'YYYY-MM')=$1 GROUP BY w.id ON CONFLICT(month,worker_id) DO NOTHING`,[month,pct,min]);
     res.redirect('/m/payroll');});
   app.get('/report',only('accounts','merchandiser'),async(req,res)=>res.render('report',{title:'মুনাফা রিপোর্ট',rows:await report()}));
-  app.get('/report.csv',only('accounts','merchandiser'),async(req,res)=>csv(res,'report',[['অর্ডার','পরিমাণ','কাটিং','সুইং','ফিনিশিং','বিক্রয়','খরচ','মুনাফা','মুদ্রা'],...(await report()).map(r=>[r.order_no,r.qty,r.cut,r.sew,r.finish,r.sales,(+r.cost).toFixed(2),(r.sales-r.cost).toFixed(2),r.currency])]));
+  app.get('/report.csv',only('accounts','merchandiser'),async(req,res)=>csv(res,'report',[['অর্ডার','পরিমাণ','কাটিং','সুইং','ফিনিশিং','বিক্রয়','খরচ','মুনাফা','মুদ্রা'],...(await report()).map(r=>[r.order_no,r.qty,r.cut,r.sew,r.finish,r.fx?(+r.sales).toFixed(2):'',r.fx?(+r.cost).toFixed(2):'',r.fx?(r.sales-r.cost).toFixed(2):'',r.fx?'BDT':'রেট নেই'])]));
   app.get('/backup',only(),async(req,res)=>{const out={};
-    for(const t of ['buyers','orders','order_items','bom_items','order_costing','materials','stock_moves',...NAMES])out[t]=await q(`SELECT * FROM ${t}`);
+    for(const t of ['buyers','orders','order_items','bom_items','order_costing','materials','stock_moves',...NAMES,'po_items','payroll_lock','order_files'])out[t]=await q(`SELECT * FROM ${t}`);
     out.users=await q('SELECT id,name,username,role,active FROM users');
     res.attachment('erp-backup.json').send(JSON.stringify(out));});
 }
