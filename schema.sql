@@ -17,3 +17,11 @@ CREATE TABLE IF NOT EXISTS stock_moves(id SERIAL PRIMARY KEY,material_id INT NOT
 -- পুরনো BOM আইটেম মাস্টার তালিকায় আনা
 INSERT INTO materials(name,item_type,unit) SELECT trim(item_name),COALESCE(item_type,'accessory'),trim(COALESCE(unit,'')) FROM bom_items WHERE material_id IS NULL ON CONFLICT DO NOTHING;
 UPDATE bom_items b SET material_id=m.id FROM materials m WHERE b.material_id IS NULL AND lower(trim(b.item_name))=lower(m.name) AND lower(trim(COALESCE(b.unit,'')))=lower(m.unit) AND m.color='';
+
+-- ধাপ ১: নিরাপত্তা, অর্ডার বাতিল, টলারেন্স
+ALTER TABLE users ADD COLUMN IF NOT EXISTS must_change_password BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS tolerance_percent NUMERIC(5,2) NOT NULL DEFAULT 3;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS prev_status TEXT;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
+ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK(status IN('booked','sampling','in_production','qc','shipped','closed','cancelled'));

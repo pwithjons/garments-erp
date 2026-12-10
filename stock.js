@@ -27,10 +27,10 @@ function routes(app,only){
   const bad=(res,m)=>res.status(400).render('msg',{m});
 
   app.get('/stock',async(req,res)=>{
-    const rows=await q(`WITH n AS(${NEED} WHERE o.status NOT IN('shipped','closed') GROUP BY b.material_id,b.order_id),
+    const rows=await q(`WITH n AS(${NEED} WHERE o.status NOT IN('shipped','closed','cancelled') GROUP BY b.material_id,b.order_id),
      t AS(SELECT material_id,SUM(GREATEST(need-issued,0)) pending FROM n GROUP BY material_id)
      SELECT m.*,${STOCK} stock,COALESCE(t.pending,0) pending FROM materials m LEFT JOIN t ON t.material_id=m.id ORDER BY m.item_type DESC,m.name,m.color`);
-    const orders=await q("SELECT id,order_no FROM orders WHERE status<>'closed' ORDER BY id DESC");
+    const orders=await q("SELECT id,order_no FROM orders WHERE status NOT IN('closed','cancelled') ORDER BY id DESC");
     const moves=await q(`SELECT s.*,to_char(s.move_date,'DD/MM/YYYY') d,m.name,m.color,m.unit,o.order_no,u.name by_name FROM stock_moves s
      JOIN materials m ON m.id=s.material_id LEFT JOIN orders o ON o.id=s.order_id LEFT JOIN users u ON u.id=s.created_by ORDER BY s.id DESC LIMIT 50`);
     const [{today}]=await q("SELECT to_char(now() AT TIME ZONE 'Asia/Dhaka','YYYY-MM-DD') today");
@@ -49,6 +49,10 @@ function routes(app,only){
   app.post('/stock/moves',only('store'),async(req,res)=>{
     const b=req.body,qty=Number(b.qty),mid=Number(b.material_id);
     if(!mid||!(qty>=0.01)||!['in','out'].includes(b.move_type)||!b.move_date)return bad(res,'মালামাল, পরিমাণ ও তারিখ ঠিকভাবে দিন।');
+    if(b.move_type==='out'&&b.order_id){
+      const [o]=await q('SELECT status FROM orders WHERE id=$1',[b.order_id]);
+      if(!o||['closed','cancelled'].includes(o.status))return bad(res,'বন্ধ বা বাতিল অর্ডারে মাল ইস্যু করা যায় না।');
+    }
     const ok=await safeMove(mid,c=>c.query('INSERT INTO stock_moves(material_id,move_type,qty,move_date,challan_no,supplier,order_id,note,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
       [mid,b.move_type,qty,b.move_date,b.challan_no,b.supplier,b.order_id||null,b.note,req.session.user.id]));
     if(!ok)return bad(res,'স্টকে এত মাল নেই, তাই ইস্যু করা যায়নি।');

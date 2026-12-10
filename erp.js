@@ -1,4 +1,5 @@
 const pool=require('./db'),q=(s,p)=>pool.query(s,p).then(r=>r.rows);
+const rules=require('./rules');
 const TODAY="(now() AT TIME ZONE 'Asia/Dhaka')::date";
 // ফিল্ড: [কলাম, লেবেল, ধরন] — '!' মানে আবশ্যক, অ্যারে মানে ড্রপডাউন
 const F=s=>s.split('|').map(x=>{const [n,l,t='text']=x.split(':');return{n,l,req:t.endsWith('!'),opt:t.includes(',')?t.replace('!','').split(','):null,t:t.replace('!','')};});
@@ -23,15 +24,15 @@ async function init(){
 }
 const list=(k,where='',p=[])=>q(`SELECT x.*,${M[k].f.map(f=>REF[f.t]?`(SELECT ${REF[f.t][1]} FROM ${REF[f.t][0]} r WHERE r.id=x.${f.n}) ${f.n}_txt`:`x.${f.n}::text ${f.n}_txt`).join(',')}${M[k].calc?`,(${M[k].calc[1]})::text calc`:''} FROM ${k} x ${where} ORDER BY id DESC`,p);
 
-const report=()=>q(`SELECT o.id,o.order_no,o.currency,o.total_qty qty,o.total_qty*o.unit_price sales,
+const report=()=>q(`SELECT o.id,o.order_no,o.currency,o.total_qty qty,o.status,CASE WHEN o.status='cancelled' THEN 0 ELSE o.total_qty*o.unit_price END sales,
  (SELECT COALESCE(SUM(cutting),0) FROM production p WHERE p.order_id=o.id) cut,
  (SELECT COALESCE(SUM(sewing),0) FROM production p WHERE p.order_id=o.id) sew,
  (SELECT COALESCE(SUM(finishing),0) FROM production p WHERE p.order_id=o.id) finish,
  COALESCE((SELECT SUM(s.qty*COALESCE((SELECT AVG(unit_cost) FROM bom_items b WHERE b.order_id=o.id AND b.material_id=s.material_id),0)) FROM stock_moves s WHERE s.order_id=o.id AND s.move_type='out'),0)
- +o.total_qty*COALESCE((SELECT cm_cost+washing_cost+other_cost FROM order_costing c WHERE c.order_id=o.id),0) cost
+ +CASE WHEN o.status='cancelled' THEN 0 ELSE o.total_qty END*COALESCE((SELECT cm_cost+washing_cost+other_cost FROM order_costing c WHERE c.order_id=o.id),0) cost
  FROM orders o ORDER BY o.id DESC`);
-const alerts=async()=>({late:await q(`SELECT t.task,t.due::text due,o.id,o.order_no FROM tna t JOIN orders o ON o.id=t.order_id WHERE t.done IS NULL AND t.due<${TODAY} ORDER BY t.due LIMIT 10`),
- near:await q(`SELECT id,order_no,delivery_date::text d FROM orders WHERE status NOT IN('shipped','closed') AND delivery_date<=${TODAY}+7 ORDER BY delivery_date LIMIT 10`),rep:(await report()).slice(0,6)});
+const alerts=async()=>({late:await q(`SELECT t.task,t.due::text due,o.id,o.order_no FROM tna t JOIN orders o ON o.id=t.order_id WHERE o.status<>'cancelled' AND t.done IS NULL AND t.due<${TODAY} ORDER BY t.due LIMIT 10`),
+ near:await q(`SELECT id,order_no,delivery_date::text d FROM orders WHERE status NOT IN('shipped','closed','cancelled') AND delivery_date<=${TODAY}+7 ORDER BY delivery_date LIMIT 10`),rep:(await report()).filter(r=>r.status!=='cancelled').slice(0,6)});
 const cell=v=>{let s=String(v??'');if(/^[=+@]|^-(?!\d)/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';};
 const csv=(res,name,rows)=>res.attachment(name+'.csv').send('\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'));
 
@@ -41,17 +42,36 @@ function routes(app,only){
     const ok=only(...m.r),url='/m/'+k;
     app.get(url,ok,async(req,res)=>{
       const refs={};
-      for(const f of m.f)if(REF[f.t])refs[f.t]=await q(`SELECT id,${REF[f.t][1]} label FROM ${REF[f.t][0]} ORDER BY id DESC`);
+      for(const f of m.f)if(REF[f.t])refs[f.t]=await q(`SELECT id,${f.t==='order'?"order_no||CASE WHEN status='cancelled' THEN ' (বাতিল)' ELSE '' END":REF[f.t][1]} label FROM ${REF[f.t][0]} ORDER BY id DESC`);
       const rows=await list(k),edit=rows.find(r=>r.id==req.query.edit)||null;
       res.render('mod',{title:m.l,k,m,rows,refs,edit});
     });
     app.post(url,ok,async(req,res)=>{const b=req.body,id=Number(b.id)||0;
       if(m.f.some(f=>f.req&&!b[f.n]))return res.status(400).render('msg',{m:'আবশ্যক ঘরগুলো পূরণ করুন।'});
       const cols=m.f.map(f=>f.n),vals=m.f.map(f=>f.t==='num'?Number(b[f.n])||0:b[f.n]||null);
-      if(id)await q(`UPDATE ${k} SET ${cols.map((c,i)=>c+'=$'+(i+1))} WHERE id=$${cols.length+1}`,[...vals,id]);
-      else await q(`INSERT INTO ${k}(${cols}) VALUES(${cols.map((c,i)=>'$'+(i+1))})`,vals);
+      const bad=t=>res.status(400).render('msg',{m:t});
+      if(m.f.some((f,i)=>f.t==='num'&&(vals[i]<0||(['production','qc'].includes(k)&&!Number.isInteger(vals[i])))))return bad('সংখ্যা ঋণাত্মক হবে না; প্রোডাকশন ও কিউসিতে পূর্ণ সংখ্যা দিন।');
+      if(k==='qc'&&Number(b.reject||0)+Number(b.rework||0)>Number(b.checked||0))return bad('রিজেক্ট ও রিওয়ার্ক মিলে চেক করা পরিমাণের বেশি হতে পারে না।');
+      if(['production','qc','shipments'].includes(k)){
+        const [o]=await q('SELECT status FROM orders WHERE id=$1',[b.order_id]);
+        if(!o||rules.locked(o.status))return bad('বন্ধ বা বাতিল অর্ডারে এন্ট্রি দেওয়া যায় না।');
+      }
+      const save=c=>id?c.query(`UPDATE ${k} SET ${cols.map((c,i)=>c+'=$'+(i+1))} WHERE id=$${cols.length+1}`,[...vals,id])
+        :c.query(`INSERT INTO ${k}(${cols}) VALUES(${cols.map((c,i)=>'$'+(i+1))})`,vals);
+      if(k==='production'){
+        const [old]=id?await q('SELECT order_id FROM production WHERE id=$1',[id]):[];
+        const err=await rules.guarded([b.order_id,old?.order_id],save);
+        if(err)return bad(err);
+      }else await save(pool);
       res.redirect(url);});
-    app.post(url+'/:id/delete',ok,async(req,res)=>{await q(`DELETE FROM ${k} WHERE id=$1`,[req.params.id]);res.redirect(url);});
+    app.post(url+'/:id/delete',ok,async(req,res)=>{
+      const del=c=>c.query(`DELETE FROM ${k} WHERE id=$1`,[req.params.id]);
+      if(k==='production'){
+        const [old]=await q('SELECT order_id FROM production WHERE id=$1',[req.params.id]);
+        const err=await rules.guarded([old?.order_id],del);
+        if(err)return res.status(400).render('msg',{m:err});
+      }else await del(pool);
+      res.redirect(url);});
     app.get(url+'.csv',ok,async(req,res)=>csv(res,k,[[...m.f.map(f=>f.l),...(m.calc?[m.calc[0]]:[])],...(await list(k)).map(r=>[...m.f.map(f=>r[f.n+'_txt']),...(m.calc?[r.calc]:[])])]));
     if(m.print)app.get(url+'/:id/print',ok,async(req,res)=>{const [r]=await list(k,'WHERE x.id=$1',[req.params.id]);
       r?res.render('print',{title:m.print,m,r}):res.redirect(url);});
