@@ -1,0 +1,3 @@
+<%- include('head') %><div class="card"><h1>গার্মেন্টস ERP — <%= title %></h1><table>
+<% m.f.forEach(f=>{ %><tr><th><%= f.l %></th><td><%= r[f.n+'_txt'] %></td></tr><% }) %><% if(m.calc){ %><tr class="total"><td><%= m.calc[0] %></td><td><%= r.calc %></td></tr><% } %></table>
+<p style="display:flex;justify-content:space-between;margin-top:70px"><span>প্রস্তুতকারী</span><span>অনুমোদনকারী</span></p></div><button onclick="print()">প্রিন্ট / PDF</button><%- include('foot') %>

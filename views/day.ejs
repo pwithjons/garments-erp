@@ -1,0 +1,3 @@
+<%- include('head') %><h1>দৈনিক হাজিরা</h1><form class="bar"><input type="date" name="date" value="<%= d %>"><button>দেখুন</button></form>
+<form method="post"><input type="hidden" name="date" value="<%= d %>"><div class="wrap"><table><tr><th>শ্রমিক</th><th>অবস্থা</th><th>OT ঘণ্টা</th></tr>
+<% rows.forEach(r=>{ %><tr><td><%= r.name %> <%= r.card_no %></td><td><select name="s[w<%= r.id %>]"><% ['উপস্থিত','অনুপস্থিত','ছুটি'].forEach(s=>{ %><option <%= s==r.status?'selected':'' %>><%= s %></option><% }) %></select></td><td><input type="number" step="0.5" min="0" name="ot[w<%= r.id %>]" value="<%= r.ot||0 %>"></td></tr><% }) %></table></div><p><button>সব হাজিরা সেভ করুন</button></p></form><%- include('foot') %>

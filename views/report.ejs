@@ -1,0 +1,4 @@
+<%- include('head') %><h1>অর্ডার অনুযায়ী প্রোডাকশন ও মুনাফা</h1><div class="bar"><a class="btn" href="/report.csv">Excel (CSV)</a><button onclick="print()">প্রিন্ট / PDF</button></div>
+<div class="wrap"><table><tr><th>অর্ডার</th><th>টার্গেট</th><th>কাটিং</th><th>সুইং</th><th>ফিনিশিং</th><th>বিক্রয়</th><th>খরচ</th><th>মুনাফা</th></tr>
+<% rows.forEach(r=>{ const p=r.sales-r.cost; %><tr><td><a href="/orders/<%= r.id %>"><%= r.order_no %></a></td><td><%= r.qty %></td><td><%= +r.cut %></td><td><%= +r.sew %></td><td><%= +r.finish %></td><td><%= (+r.sales).toFixed(2) %> <%= r.currency %></td><td><%= (+r.cost).toFixed(2) %></td><td class="<%= p<0?'red':'' %>"><%= p.toFixed(2) %></td></tr><% }) %></table></div>
+<p>খরচ = ইস্যু করা মালামাল (BOM দরে) + অর্ডার পরিমাণ × (CM, ওয়াশিং, অন্যান্য)। দাম ও খরচ একই মুদ্রায় ধরা হয়েছে।</p><%- include('foot') %>
