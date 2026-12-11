@@ -1,1 +1,8 @@
-</main></body></html>
+</main><script>
+// ছোট স্ক্রিনে টেবিলকে কার্ড বানাতে প্রতিটি ঘরে কলামের নাম বসানো
+document.querySelectorAll('.wrap table').forEach(t=>{
+  const h=t.rows[0];if(!h||![...h.cells].every(c=>c.tagName==='TH'))return;
+  h.classList.add('head');t.classList.add('cards');
+  [...t.rows].slice(1).forEach(r=>[...r.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.label=h.cells[i]?.textContent.trim()||''}));
+});
+</script><script src="/app.js"></script></body></html>
