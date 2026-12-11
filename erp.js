@@ -39,7 +39,14 @@ const report=()=>q(`WITH a AS(SELECT s.material_id,SUM(s.qty*COALESCE(s.rate,i.r
 const alerts=async()=>({late:await q(`SELECT t.task,t.due::text due,o.id,o.order_no FROM tna t JOIN orders o ON o.id=t.order_id WHERE o.status<>'cancelled' AND t.done IS NULL AND t.due<${TODAY} ORDER BY t.due LIMIT 10`),
  near:await q(`SELECT id,order_no,delivery_date::text d FROM orders WHERE status NOT IN('shipped','closed','cancelled') AND delivery_date<=${TODAY}+7 ORDER BY delivery_date LIMIT 10`),rep:(await report()).filter(r=>r.status!=='cancelled').slice(0,6)});
 const cell=v=>{let s=String(v??'');if(/^[=+@]|^-(?!\d)/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"';};
-const csv=(res,name,rows)=>res.attachment(name+'.csv').send('\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'));
+// ?format=xlsx দিলে আসল Excel ফাইল
+async function xlsx(res,name,rows){
+  const wb=new (require('exceljs').Workbook)(),ws=wb.addWorksheet(name.slice(0,31),{views:[{state:'frozen',ySplit:1}]});
+  rows.forEach(r=>ws.addRow(r.map(v=>typeof v==='string'&&/^-?(0|[1-9]\d{0,11})(\.\d+)?$/.test(v)?Number(v):v??'')));
+  ws.getRow(1).font={bold:true};ws.columns.forEach(c=>c.width=18);
+  res.attachment(name+'.xlsx').send(Buffer.from(await wb.xlsx.writeBuffer()));
+}
+const csv=(res,name,rows)=>res.req.query.format==='xlsx'?xlsx(res,name,rows):res.attachment(name+'.csv').send('\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'));
 
 function routes(app,only){
   app.use((req,res,next)=>{res.locals.menu=Object.entries(M).filter(([,m])=>req.session.user.role==='admin'||m.r.includes(req.session.user.role));next();});

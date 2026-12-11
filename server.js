@@ -2,7 +2,7 @@ require('dotenv').config();
 const express=require('express'),session=require('express-session'),PgStore=require('connect-pg-simple')(session),bcrypt=require('bcryptjs');
 const pool=require('./db'),q=(s,p)=>pool.query(s,p).then(r=>r.rows);
 const stock=require('./stock');
-const erp=require('./erp'),step2=require('./step2'),step3=require('./step3'),step4=require('./step4'),files=require('./files'),audit=require('./audit'),tna=require('./tna');
+const erp=require('./erp'),step2=require('./step2'),step3=require('./step3'),step4=require('./step4'),files=require('./files'),audit=require('./audit'),tna=require('./tna'),ledger=require('./ledger'),lines=require('./lines');
 const sec=require('./security'),rules=require('./rules');
 const app=express();
 app.disable('x-powered-by');app.use(sec.headers);
@@ -53,6 +53,8 @@ step4.routes(app,only);
 files.routes(app,only);
 audit.routes(app,only);
 tna.routes(app,only);
+ledger.routes(app,only);
+lines.routes(app,only);
 
 app.get('/password',(req,res)=>res.render('password',{msg:null}));
 app.post('/password',async(req,res)=>{const b=req.body,cur=String(b.current||''),pw=String(b.password||'');
@@ -71,7 +73,7 @@ app.get('/',async(req,res)=>{
   const byStatus=await q('SELECT status,COUNT(*)::int n,COALESCE(SUM(total_qty),0)::int qty FROM orders GROUP BY status');
   const [c]=await q('SELECT (SELECT COUNT(*) FROM buyers)::int buyers,(SELECT COUNT(*) FROM orders)::int orders');
   const soon=await q("SELECT o.id,o.order_no,o.delivery_date,b.name buyer FROM orders o LEFT JOIN buyers b ON b.id=o.buyer_id WHERE o.status NOT IN('shipped','closed','cancelled') AND o.delivery_date IS NOT NULL ORDER BY o.delivery_date LIMIT 5");
-  res.render('dashboard',{byStatus,c,soon,...await erp.alerts(),low:await require('./stock').lowStock()});
+  res.render('dashboard',{byStatus,c,soon,...await erp.alerts(),low:await require('./stock').lowStock(),charts:await require('./charts')(req.session.user.role)});
 });
 
 app.get('/buyers',async(req,res)=>res.render('buyers',{rows:await q('SELECT * FROM buyers ORDER BY name')}));
@@ -184,4 +186,4 @@ app.post('/users',only(),async(req,res)=>{const b=req.body,name=String(b.name||'
   res.redirect('/users');});
 
 app.use((err,req,res,next)=>{if(String(err.message).includes('PAYROLL_LOCKED'))return res.status(400).render('msg',{m:'এই মাসের বেতন লক করা আছে।'});console.error(err);res.status(500).render('msg',{m:'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।'});});
-pool.init().then(erp.init).then(step2.init).then(step3.init).then(step4.init).then(files.init).then(tna.init).then(audit.init).then(()=>require('./backup').start()).then(()=>app.listen(process.env.PORT||3000,()=>console.log('চালু')));
+pool.init().then(erp.init).then(step2.init).then(step3.init).then(step4.init).then(files.init).then(tna.init).then(lines.init).then(audit.init).then(()=>require('./backup').start()).then(()=>app.listen(process.env.PORT||3000,()=>console.log('চালু')));
