@@ -1,0 +1,9 @@
+<%- include('head',{title:'লেজার ও বকেয়া'}) %><% const n=v=>(+v).toFixed(2); %>
+<h1>লেজার ও বকেয়া</h1><h2>বায়ারের বকেয়া (ইনভয়েসের তারিখ থেকে দিন)</h2>
+<div class="wrap"><table><tr><th>বায়ার</th><th>মুদ্রা</th><th>০-৩০</th><th>৩১-৬০</th><th>৬১-৯০</th><th>৯০+</th><th>মোট</th></tr>
+<% aging.forEach(r=>{ %><tr><td><%= r.buyer %></td><td><%= r.currency %></td><td><%= n(r.b0) %></td><td><%= n(r.b1) %></td><td><%= n(r.b2) %></td><td class="red"><%= n(r.b3) %></td><td><%= n(r.due) %></td></tr><% }) %></table></div>
+<h2>সাপ্লায়ার লেজার (টাকা)</h2><div class="wrap"><table><tr><th>সাপ্লায়ার</th><th>মোট ক্রয়</th><th>পরিশোধ</th><th>দেনা</th></tr>
+<% suppliers.forEach(s=>{ %><tr><td><a href="/ledger?supplier=<%= s.id %>"><%= s.name %></a></td><td><%= n(s.total) %></td><td><%= n(s.paid) %></td><td><%= n(s.due) %></td></tr><% }) %></table></div>
+<% if(id){ let bal=0; %><h2>PO অনুযায়ী হিসাব</h2><div class="wrap"><table><tr><th>তারিখ</th><th>PO</th><th>ক্রয়</th><th>পরিশোধ</th><th>চলতি দেনা</th></tr>
+<% pos.forEach(p=>{ bal+=p.total-p.paid; %><tr><td><%= p.d %></td><td><a href="/po/<%= p.id %>"><%= p.po_no %></a></td><td><%= n(p.total) %></td><td><%= n(p.paid) %></td><td><%= n(bal) %></td></tr><% }) %></table></div><% } %>
+<%- include('foot') %>

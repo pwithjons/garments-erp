@@ -1,0 +1,9 @@
+<%- include('head',{title:'লাইন target'}) %><h1>লাইন target ও efficiency</h1>
+<form class="card row" method="get"><label>তারিখ<input type="date" name="date" value="<%= date %>"></label><button>দেখুন</button></form>
+<form class="card row" method="post"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="date" value="<%= date %>">
+<label>লাইন<input name="line" required></label><label>Target (পিস)<input type="number" name="target" min="1" required></label><label>জনবল<input type="number" name="manpower" min="1" required></label>
+<label>কর্মঘণ্টা<input type="number" name="hours" min="0.5" max="24" step="0.5" value="8" required></label><label>SMV<input type="number" name="smv" min="0.01" step="0.01" required></label><button>সেভ</button></form>
+<div class="wrap"><table><tr><th>লাইন</th><th>Target</th><th>হয়েছে</th><th>অর্জন</th><th>Efficiency</th></tr>
+<% rows.forEach(r=>{ %><tr><td><%= r.line %></td><td><%= r.target||'দেওয়া হয়নি' %></td><td><%= r.done %></td>
+<td class="<%= r.target&&r.done<r.target?'red':'' %>"><%= r.target?Math.round(r.done/r.target*100)+'%':'-' %></td>
+<td><%= r.target?(r.done*r.smv/(r.manpower*r.hours*60)*100).toFixed(1)+'%':'-' %></td></tr><% }) %></table></div><%- include('foot') %>
