@@ -20,3 +20,49 @@ nav{transform:translateX(-100%)}#nt:checked~nav{transform:none}#nt:checked~.shad
 .app main{margin:0}main{padding:14px}.row{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}input,select{font-size:16px}}
 @media print{nav,header,.bar,button,.noprint{display:none!important}.app main{margin:0}body{background:#fff}}
 .err{color:#c62828}.danger{background:#c62828}nav .navlink{display:block;width:100%;text-align:left;background:none;color:#cdd8e8;font-weight:400;padding:7px 12px;min-height:0}nav .navlink:hover{background:var(--blue);color:#fff}
+[hidden]{display:none!important}
+@media(max-width:800px){header{align-items:center}header label{line-height:1}}
+/* রেসপন্সিভ */
+img{max-width:100%}h1,h2,.card,td{overflow-wrap:anywhere}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:6px}
+.tabs a{flex:none;padding:6px 14px;border:1px solid var(--line);border-radius:20px;background:#fff;text-decoration:none}
+.tabs a:first-child{background:var(--blue);color:#fff}
+@media(min-width:1600px){body{font-size:16px}.app main{max-width:1600px}}
+@media(min-width:801px) and (max-width:1100px){nav{width:200px}.app main{margin-left:200px;padding:18px}}
+@media screen and (max-width:600px){
+ h1{font-size:1.3rem}.card{padding:14px}.auth main{margin:5vh auto}
+ nav{width:min(280px,85vw)}
+ .bar>*,.bar input{max-width:none;width:100%;text-align:center}.newbtn{display:block;text-align:center;margin-bottom:12px}
+ .wrap:has(table.cards){background:none;border:0;box-shadow:none}
+ table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
+ table.cards thead,table.cards tr.head{display:none}
+ table.cards tr{background:#fff;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:4px 0}
+ table.cards td{display:flex;justify-content:space-between;gap:12px;white-space:normal;text-align:right;border:0;padding:6px 14px}
+ table.cards td::before{content:attr(data-label);font-weight:600;color:#5b6b82;text-align:left}
+ table.cards td input{width:8em}
+}
+@media(max-width:360px){.grid{grid-template-columns:1fr}main{padding:10px}}
+/* থিম: ডেনিম নীল আর হলুদ সেলাই */
+:root{--navy:#172554;--blue:#3046b8;--thread:#f2b134;--line:#d9deea;--bg:#eef1f7;--text:#18203a}
+body{line-height:1.55}
+h1{font-size:1.65rem;font-weight:700;padding-bottom:12px;background:repeating-linear-gradient(90deg,var(--thread) 0 10px,transparent 10px 16px) left bottom/76px 3px no-repeat}
+h2{color:var(--navy);font-size:1.15rem}
+nav{background-color:var(--navy);background-image:repeating-linear-gradient(135deg,#ffffff08 0 1px,transparent 1px 4px)}
+nav::after{content:"";position:absolute;top:0;bottom:0;right:6px;border-right:2px dashed #f2b13488;pointer-events:none}
+nav a{margin-right:8px}nav a.on,nav a:hover{background:#ffffff1c;color:#fff}nav a.on{box-shadow:inset 4px 0 var(--thread);font-weight:600}
+nav small{color:#a9b4dc}
+.card,.wrap{border-radius:14px;box-shadow:0 6px 20px -14px #17255466}
+.stat{border:0;background:var(--navy);color:#dbe2ff;border-radius:14px;outline:2px dashed #f2b13499;outline-offset:-7px;padding:20px}
+.stat b{color:#fff;font-size:2rem;line-height:1.2}
+th{background:#e4e8f6;color:var(--navy);font-size:.9rem}td{font-variant-numeric:tabular-nums}
+tr:hover td{background:#f6f7fd}
+input,select{border-color:#c3cbe0;border-radius:9px;min-height:44px}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--thread);outline-offset:1px}
+button,.btn{border-radius:9px;min-height:44px}button:hover,.btn:hover{filter:brightness(1.12)}
+.link{min-height:0;border-radius:0}
+.badge{background:#fff3d6;color:#6b4700;font-weight:600}
+.auth{background:var(--navy);min-height:100vh}.auth main{background:#fff;border-radius:18px;padding:28px;width:calc(100% - 32px);border-top:6px solid var(--thread)}
+.auth .card{border:0;box-shadow:none;padding:0}.auth button{width:100%;margin-top:14px}
+@media(max-width:800px){header{border-bottom:3px dashed var(--thread);min-height:58px}}
+@media screen and (max-width:600px){table.cards tr{border-left:4px solid var(--blue)}table.cards td:first-child{font-weight:700;border-bottom:1px dashed var(--line)}}
+@media print{h1{background:none}}
