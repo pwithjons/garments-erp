@@ -66,3 +66,7 @@ button,.btn{border-radius:9px;min-height:44px}button:hover,.btn:hover{filter:bri
 @media(max-width:800px){header{border-bottom:3px dashed var(--thread);min-height:58px}}
 @media screen and (max-width:600px){table.cards tr{border-left:4px solid var(--blue)}table.cards td:first-child{font-weight:700;border-bottom:1px dashed var(--line)}}
 @media print{h1{background:none}}
+.barrow{display:grid;grid-template-columns:minmax(70px,140px) 1fr auto;gap:10px;align-items:center;padding:5px 0}
+.barrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.barrow i{display:block;background:var(--bg);border-radius:6px;height:14px;overflow:hidden}
+.barrow em{display:block;height:100%;background:var(--blue);border-right:3px solid var(--thread)}

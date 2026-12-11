@@ -32,3 +32,9 @@ if(boxes.length){
   const show=()=>out.textContent=`এখন দিচ্ছেন: কাটিং ${sum('cutting_')}, সুইং ${sum('sewing_')}, ফিনিশিং ${sum('finishing_')}`;
   boxes.forEach(x=>x.addEventListener('input',show));show();
 }
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js');
+// CSV লিংকের পাশে Excel লিংক
+document.querySelectorAll('a[href$=".csv"]').forEach(a=>{
+  const x=a.cloneNode();x.href=a.getAttribute('href')+'?format=xlsx';x.textContent='Excel';
+  a.after(' ',x);
+});
