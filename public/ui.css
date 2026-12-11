@@ -1,0 +1,25 @@
+/* লগইন: সেলাই টেবিলের বাতি */
+.auth{background:#0d1226;transition:background .5s}.auth.lit{background:radial-gradient(circle at 50% 12%,#5a4318,#0d1226 62%)}
+.auth main{opacity:.6;transition:.5s;box-shadow:none}.auth.lit main{opacity:1;box-shadow:0 0 60px -8px #f2b13488}
+.lamp{display:block;margin:-10px auto 6px;background:none;border:0;padding:0;cursor:pointer}.lamp .beam,.lamp .bulb{opacity:.12;transition:.4s}.lit .lamp .beam{opacity:.35}.lit .lamp .bulb{opacity:1}
+.lamp .cord{transition:transform .2s}.lamp:active .cord{transform:translateY(8px)}
+/* কার্টনে ফাইল ড্রপ */
+.drop{display:block;text-align:center;border:2px dashed var(--blue);border-radius:16px;padding:20px;cursor:pointer;background:#fff;margin-bottom:12px}
+.drop.over{background:#fff3d6;border-color:var(--thread)}.drop .flap{transition:transform .3s;transform-box:fill-box;transform-origin:left bottom}.drop .flap.r{transform-origin:right bottom}
+.drop.over .flap,.drop.has .flap{transform:rotate(-55deg)}.drop.over .flap.r,.drop.has .flap.r{transform:rotate(55deg)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}.drop:focus-within{outline:3px solid var(--thread)}
+/* সাইডবার ছোট করা */
+nav a i{font-style:normal;display:inline-block;width:1.7em}.mini-btn{display:none}
+@media(min-width:801px){.mini-btn{display:block;width:calc(100% - 16px);background:#ffffff18}
+ nav,.app main{transition:.3s}.mini nav{width:76px}.mini .app main,.app.mini main{margin-left:76px}
+ .mini nav a span,.mini nav small,.mini nav .brand,.mini nav form{display:none}.mini nav a{text-align:center}}
+/* মোবাইলের নিচের glowing মেনু */
+.dock{display:none}
+@media screen and (max-width:800px){.app main{padding-bottom:96px}
+ .dock{display:flex;position:fixed;z-index:5;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:#fff;border-radius:18px;box-shadow:0 8px 30px #17255455}
+ .dock>*{flex:1;text-align:center;padding:8px 0;font-size:.8rem;color:var(--text);text-decoration:none;cursor:pointer;margin:0}
+ .dock i{display:block;font-style:normal;font-size:1.35rem;width:44px;height:44px;line-height:44px;margin:auto;border-radius:50%;transition:.35s}
+ .dock .on i{background:var(--thread);transform:translateY(-18px);box-shadow:0 8px 18px #f2b134aa;outline:5px solid var(--bg)}.dock .on{font-weight:700}}
+@media print{.dock{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.ic{width:1.25em;height:1.25em;vertical-align:-.25em}header .ic{width:28px;height:28px}.dock i .ic{width:23px;height:23px;vertical-align:middle}
