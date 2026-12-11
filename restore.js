@@ -3,6 +3,9 @@ require('dotenv').config();
 const fs=require('fs'),bcrypt=require('bcryptjs'),pool=require('./db'),{TABLES}=require('./backup');
 (async()=>{
   const data=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+  // নতুন খালি ডাটাবেসে টেবিল না থাকলে আগে অ্যাপের মতোই তৈরি করে নেয়
+  await pool.init();
+  for(const m of ['erp','step2','step3','step4','files','tna','lines','audit'])await require('./'+m).init();
   const c=await pool.connect();
   try{
     await c.query('BEGIN');

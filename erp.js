@@ -64,6 +64,12 @@ function routes(app,only){
       const bad=t=>res.status(400).render('msg',{m:t});
       if(m.f.some((f,i)=>f.t==='num'&&(vals[i]<0||(['production','qc'].includes(k)&&!Number.isInteger(vals[i])))))return bad('সংখ্যা ঋণাত্মক হবে না; প্রোডাকশন ও কিউসিতে পূর্ণ সংখ্যা দিন।');
       if(k==='qc'&&Number(b.reject||0)+Number(b.rework||0)>Number(b.checked||0))return bad('রিজেক্ট ও রিওয়ার্ক মিলে চেক করা পরিমাণের বেশি হতে পারে না।');
+      const dupe=async(col)=>(await q(`SELECT 1 FROM ${k} WHERE lower(trim(${col}))=lower(trim($1)) AND id<>$2`,[b[col],id])).length;
+      if(k==='po'&&await dupe('po_no'))return bad('এই PO নম্বর আগেই আছে।');
+      if(k==='invoices'){
+        if(await dupe('inv_no'))return bad('এই ইনভয়েস নম্বর আগেই আছে।');
+        if(Number(b.received||0)>Number(b.amount||0))return bad('আদায়কৃত অঙ্ক ইনভয়েসের মূল্যের বেশি হতে পারে না।');
+      }
       if(['production','qc','shipments'].includes(k)){
         const [o]=await q('SELECT status FROM orders WHERE id=$1',[b.order_id]);
         if(!o||rules.locked(o.status))return bad('বন্ধ বা বাতিল অর্ডারে এন্ট্রি দেওয়া যায় না।');
@@ -77,6 +83,8 @@ function routes(app,only){
       }else await save(pool);
       res.redirect(url);});
     app.post(url+'/:id/delete',ok,async(req,res)=>{
+      if(k==='po'&&(await q('SELECT 1 FROM stock_moves s JOIN po_items i ON i.id=s.po_item_id WHERE i.po_id=$1 LIMIT 1',[req.params.id])).length)
+        return res.status(400).render('msg',{m:'এই PO-র মাল গ্রহণ হয়ে গেছে, তাই মোছা যাবে না।'});
       const del=c=>c.query(`DELETE FROM ${k} WHERE id=$1`,[req.params.id]);
       if(k==='production'){
         const [old]=await q('SELECT order_id FROM production WHERE id=$1',[req.params.id]);
@@ -93,7 +101,15 @@ function routes(app,only){
     const [{d}]=await q(`SELECT COALESCE($1::date,${TODAY})::text d`,[req.query.date||null]);
     res.render('day',{title:'দৈনিক হাজিরা',d,rows:await q('SELECT w.id,w.name,w.card_no,a.status,a.ot FROM workers w LEFT JOIN attendance a ON a.worker_id=w.id AND a.date=$1 ORDER BY w.name',[d])});});
   app.post('/attendance-day',hr,async(req,res)=>{const b=req.body;
-    for(const [key,status] of Object.entries(b.s||{}))await q('INSERT INTO attendance(date,worker_id,status,ot) VALUES($1,$2,$3,$4) ON CONFLICT(date,worker_id) DO UPDATE SET status=$3,ot=$4',[b.date,key.slice(1),status,Number(b.ot?.[key])||0]);
+    const ids=[],sts=[],ots=[],bad=m=>res.status(400).render('msg',{m});
+    if(!/^\d{4}-\d\d-\d\d$/.test(String(b.date||'')))return bad('তারিখ ঠিক নয়।');
+    for(const [key,status] of Object.entries(b.s||{})){
+      const wid=/^w\d{1,9}$/.test(key)?Number(key.slice(1)):0,ot=Number(b.ot?.[key])||0;
+      if(!wid||!['উপস্থিত','অনুপস্থিত','ছুটি'].includes(status)||!(ot>=0&&ot<=24))return bad('হাজিরার তথ্য ঠিক নয় (ওভারটাইম ০ থেকে ২৪ ঘণ্টা)।');
+      ids.push(wid);sts.push(status);ots.push(ot);
+    }
+    // একটি কোয়েরিতে সবার হাজিরা: দ্রুত, আর হয় সব সেভ হবে নয়তো কিছুই না
+    if(ids.length)await q('INSERT INTO attendance(date,worker_id,status,ot) SELECT $1,x.w,x.s,x.o FROM unnest($2::int[],$3::text[],$4::numeric[]) x(w,s,o) ON CONFLICT(date,worker_id) DO UPDATE SET status=EXCLUDED.status,ot=EXCLUDED.ot',[b.date,ids,sts,ots]);
     res.redirect('/attendance-day?date='+encodeURIComponent(b.date));});
   // মাসের বেতন তৈরি: অনুপস্থিতি প্রতি দিন বেতন/৩০ কর্তন
   // OT = basic ÷ ২০৮ × ২ (basic না থাকলে শ্রমিকের OT রেট); ঈদ বোনাস = basic-এর %

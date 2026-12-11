@@ -7,7 +7,8 @@ const sec=require('./security'),rules=require('./rules');
 const app=express();
 app.disable('x-powered-by');app.use(sec.headers);
 app.set('view engine','ejs');app.set('trust proxy',1);
-app.use(express.urlencoded({extended:true}));app.use(express.static('public'));
+app.use((req,res,next)=>{res.locals.user=null;res.locals.path=req.path;res.locals.csrf='';next();}); // ত্রুটির পাতা যেন সবসময় আঁকা যায়
+app.use(express.urlencoded({extended:true,limit:'5mb',parameterLimit:50000})); // বড় কারখানার হাজিরা ফর্মের জন্যapp.use(express.static('public'));
 app.use(session({store:new PgStore({pool,createTableIfMissing:true}),secret:sec.secret(),resave:false,saveUninitialized:false,
   cookie:{maxAge:7*864e5,httpOnly:true,sameSite:'lax',secure:'auto'}}));
 app.use(files.parse);
@@ -185,5 +186,13 @@ app.post('/users',only(),async(req,res)=>{const b=req.body,name=String(b.name||'
   catch(e){if(e.code==='23505')return bad(res,'এই ইউজারনেম আগেই আছে। অন্য একটি দিন।');throw e;}
   res.redirect('/users');});
 
-app.use((err,req,res,next)=>{if(String(err.message).includes('PAYROLL_LOCKED'))return res.status(400).render('msg',{m:'এই মাসের বেতন লক করা আছে।'});console.error(err);res.status(500).render('msg',{m:'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।'});});
+const PGMSG={'23505':'এই তথ্য আগেই আছে (একই তারিখ, মাস বা নম্বর)। যেটি আছে সেটি এডিট করুন।','23503':'এই তথ্যের সাথে অন্য রেকর্ড যুক্ত আছে, তাই মোছা বা বদলানো যাবে না।',
+  '22003':'সংখ্যাটি অনেক বড়। ঠিক সংখ্যা দিন।','22007':'তারিখ ঠিক নয়।','22008':'তারিখ ঠিক নয়।','22P02':'কোনো ঘরের তথ্য ঠিক নয়।','23514':'কোনো ঘরের মান সীমার বাইরে।'};
+app.use((err,req,res,next)=>{
+  if(res.headersSent)return next(err);
+  if(String(err.message).includes('PAYROLL_LOCKED'))return res.status(400).render('msg',{m:'এই মাসের বেতন লক করা আছে।'});
+  if(err.type==='entity.too.large'||err.type==='parameters.too.many')return res.status(413).render('msg',{m:'একসাথে অনেক বেশি তথ্য পাঠানো হয়েছে।'});
+  if(req.method==='GET'&&['22P02','22003'].includes(err.code))return res.status(404).render('msg',{m:'তথ্য পাওয়া যায়নি।'}); // ভুল ID ঠিকানায়
+  if(PGMSG[err.code])return res.status(400).render('msg',{m:PGMSG[err.code]});
+  console.error(err);res.status(500).render('msg',{m:'কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।'});});
 pool.init().then(erp.init).then(step2.init).then(step3.init).then(step4.init).then(files.init).then(tna.init).then(lines.init).then(audit.init).then(()=>require('./backup').start()).then(()=>app.listen(process.env.PORT||3000,()=>console.log('চালু')));

@@ -3,7 +3,14 @@ const pool=require('./db');
 
 const NEXT={booked:['sampling','in_production'],sampling:['booked','in_production'],in_production:['sampling','qc'],
   qc:['in_production','shipped'],shipped:['qc','closed'],closed:[],cancelled:[]};
-const nextStatus=(from,role)=>from==='closed'&&role==='admin'?['shipped']:NEXT[from]||[];
+// শিপড ও ক্লোজড করা (এবং শিপড থেকে ফেরানো) শুধু অ্যাডমিন ও মার্চেন্ডাইজার; প্রোডাকশন/কিউসি আগের ধাপগুলো বদলাতে পারে
+const LATE=['shipped','closed'];
+const nextStatus=(from,role)=>{
+  if(from==='closed')return role==='admin'?['shipped']:[];
+  const all=NEXT[from]||[];
+  if(role==='admin'||role==='merchandiser')return all;
+  return LATE.includes(from)?[]:all.filter(s=>!LATE.includes(s));
+};
 const locked=status=>['closed','cancelled'].includes(status);
 
 // কতটা নিয়ম ভাঙা হয়েছে (০ মানে ঠিক আছে)

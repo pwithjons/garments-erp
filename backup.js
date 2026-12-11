@@ -27,5 +27,6 @@ async function daily(){
   await s3.send(new PutObjectCommand({...key,Body:await dump(true),ContentType:'application/json'}));
   console.log('ব্যাকআপ রাখা হলো:',key.Key);
 }
-const start=()=>{const run=()=>daily().catch(e=>console.error('ব্যাকআপ ব্যর্থ:',e.message));setTimeout(run,30000);setInterval(run,3600000);};
+const start=()=>{if(!(E.R2_ACCOUNT_ID&&E.R2_ACCESS_KEY_ID&&E.R2_SECRET_ACCESS_KEY&&E.R2_BUCKET))console.warn('সতর্কতা: R2 সেট নেই, তাই দৈনিক স্বয়ংক্রিয় ব্যাকআপ বন্ধ। নিয়মিত /backup থেকে হাতে ডাউনলোড করুন।');
+  const run=()=>daily().catch(e=>console.error('ব্যাকআপ ব্যর্থ:',e.message));setTimeout(run,30000);setInterval(run,3600000);};
 module.exports={dump,start,TABLES};
