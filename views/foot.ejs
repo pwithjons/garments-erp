@@ -5,4 +5,4 @@ document.querySelectorAll('.wrap table').forEach(t=>{
   h.classList.add('head');t.classList.add('cards');
   [...t.rows].slice(1).forEach(r=>[...r.cells].forEach((c,i)=>{if(c.colSpan===1)c.dataset.label=h.cells[i]?.textContent.trim()||''}));
 });
-</script><script src="/app.js"></script></body></html>
+</script><script src="/app.js"></script><script src="/ui.js"></script></body></html>
