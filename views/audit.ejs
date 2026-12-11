@@ -1,0 +1,4 @@
+<%- include('head',{title:'অডিট লগ'}) %><h1>অডিট লগ</h1><p>সর্বশেষ ৩০০টি ঘটনা। "আগের তথ্য" সারিতে বদলানো বা মোছার আগে কী ছিল তা আছে।</p>
+<div class="wrap"><table><tr><th>সময়</th><th>ইউজার</th><th>কাজ</th><th>তথ্য</th></tr>
+<% rows.forEach(r=>{ %><tr><td><%= r.t %></td><td><%= r.user_name %></td><td><%= r.action %></td><td style="white-space:normal;max-width:420px;overflow-wrap:anywhere"><%= r.d %></td></tr><% }) %>
+</table></div><%- include('foot') %>
