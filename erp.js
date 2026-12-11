@@ -102,9 +102,6 @@ function routes(app,only){
     res.redirect('/m/payroll');});
   app.get('/report',only('accounts','merchandiser'),async(req,res)=>res.render('report',{title:'মুনাফা রিপোর্ট',rows:await report()}));
   app.get('/report.csv',only('accounts','merchandiser'),async(req,res)=>csv(res,'report',[['অর্ডার','পরিমাণ','কাটিং','সুইং','ফিনিশিং','বিক্রয়','খরচ','মুনাফা','মুদ্রা'],...(await report()).map(r=>[r.order_no,r.qty,r.cut,r.sew,r.finish,r.fx?(+r.sales).toFixed(2):'',r.fx?(+r.cost).toFixed(2):'',r.fx?(r.sales-r.cost).toFixed(2):'',r.fx?'BDT':'রেট নেই'])]));
-  app.get('/backup',only(),async(req,res)=>{const out={};
-    for(const t of ['buyers','orders','order_items','bom_items','order_costing','materials','stock_moves',...NAMES,'po_items','payroll_lock','order_files'])out[t]=await q(`SELECT * FROM ${t}`);
-    out.users=await q('SELECT id,name,username,role,active FROM users');
-    res.attachment('erp-backup.json').send(JSON.stringify(out));});
+  app.get('/backup',only(),async(req,res)=>res.attachment('erp-backup.json').send(await require('./backup').dump(false)));
 }
 module.exports={init,routes,alerts};

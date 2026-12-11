@@ -59,6 +59,12 @@ function routes(app,only){
     res.redirect('/stock');
   });
 
+  app.post('/stock/min',only('store','merchandiser'),async(req,res)=>{
+    const n=Number(req.body.min_stock);
+    if(!Number(req.body.material_id)||req.body.min_stock===''||!(n>=0&&n<1e11))return bad(res,'মালামাল ও সঠিক পরিমাণ দিন।');
+    await q('UPDATE materials SET min_stock=$1 WHERE id=$2',[n,req.body.material_id]);res.redirect('/stock');
+  });
+
   // ভুল এন্ট্রি মোছা (শুধু অ্যাডমিন)
   app.post('/stock/moves/:id/delete',only(),async(req,res)=>{
     const [s]=await q('SELECT material_id FROM stock_moves WHERE id=$1',[req.params.id]);
@@ -67,4 +73,5 @@ function routes(app,only){
     res.redirect('/stock');
   });
 }
-module.exports={routes,orderStock};
+const lowStock=()=>q(`SELECT * FROM(SELECT m.name,m.color,m.unit,m.min_stock,${STOCK} stock FROM materials m WHERE m.min_stock>0) x WHERE stock<=min_stock ORDER BY stock/min_stock LIMIT 15`);
+module.exports={routes,orderStock,lowStock};

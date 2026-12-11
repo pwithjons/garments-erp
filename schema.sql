@@ -25,3 +25,5 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS prev_status TEXT;
 ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
 ALTER TABLE orders ADD CONSTRAINT orders_status_check CHECK(status IN('booked','sampling','in_production','qc','shipped','closed','cancelled'));
+
+ALTER TABLE materials ADD COLUMN IF NOT EXISTS min_stock NUMERIC(14,2) NOT NULL DEFAULT 0;
