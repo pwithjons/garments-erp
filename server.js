@@ -8,7 +8,8 @@ const app=express();
 app.disable('x-powered-by');app.use(sec.headers);
 app.set('view engine','ejs');app.set('trust proxy',1);
 app.use((req,res,next)=>{res.locals.user=null;res.locals.path=req.path;res.locals.csrf='';next();}); // ত্রুটির পাতা যেন সবসময় আঁকা যায়
-app.use(express.urlencoded({extended:true,limit:'5mb',parameterLimit:50000})); // বড় কারখানার হাজিরা ফর্মের জন্যapp.use(express.static('public'));
+app.use(express.urlencoded({extended:true,limit:'5mb',parameterLimit:50000})); // বড় কারখানার হাজিরা ফর্মের জন্য
+app.use(express.static('public'));
 app.use(session({store:new PgStore({pool,createTableIfMissing:true}),secret:sec.secret(),resave:false,saveUninitialized:false,
   cookie:{maxAge:7*864e5,httpOnly:true,sameSite:'lax',secure:'auto'}}));
 app.use(files.parse);
